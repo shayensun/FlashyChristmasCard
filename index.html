@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Merry Christmas ✦ Flashy Christmas Card</title>
+  <meta name="description" content="A 3D Christmas card: a snowy street on the cover, and a sparkling particle tree inside." />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes@5/400.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/600.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="loader">
+    <div class="loader-star">✦</div>
+    <p>Wrapping your card…</p>
+  </div>
+
+  <button id="sound" class="icon-btn" aria-label="Toggle music" title="Music">♪</button>
+
+  <div id="ui">
+    <p id="hint">Drag to turn the card · Tap it to open</p>
+    <div class="buttons">
+      <button id="openBtn" class="btn primary">Open the card</button>
+      <button id="replayBtn" class="btn hidden">✨ Replay</button>
+      <button id="closeBtn" class="btn hidden">Close</button>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
