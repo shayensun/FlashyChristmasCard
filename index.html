@@ -16,7 +16,8 @@
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "mp4-muxer": "https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/+esm"
       }
     }
   </script>
@@ -46,11 +47,11 @@
 
   <div class="top-bar">
     <button id="decoBtn" class="pill" title="Hang photos and letters on the tree">✉ Photos &amp; letters</button>
-    <button id="themeSwitch" class="switch theme" role="switch" aria-checked="true" aria-label="Night mode">
-      <span class="knob"></span>
+    <button id="themeSwitch" class="lever theme" role="switch" aria-checked="true" aria-label="Night mode (pull to switch)">
+      <span class="lv"><img class="base" src="assets/lever-base.png" alt=""><img class="stick" src="assets/lever-stick.png" alt=""><span class="ball"></span></span>
     </button>
-    <button id="sound" class="switch music" role="switch" aria-checked="false" aria-label="Music" title="Music">
-      <span class="knob"></span>
+    <button id="sound" class="lever music" role="switch" aria-checked="false" aria-label="Music (pull to switch)">
+      <span class="lv"><img class="base" src="assets/lever-base.png" alt=""><img class="stick" src="assets/lever-stick.png" alt=""><span class="ball"></span></span>
     </button>
   </div>
 

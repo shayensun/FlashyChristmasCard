@@ -321,7 +321,13 @@ function updateThemeSwitch() {
   themeSwitch.setAttribute('aria-checked', String(night));
   themeSwitch.title = night ? 'Night — pull for day' : 'Day — pull for night';
 }
-themeSwitch.addEventListener('click', () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); });
+/** pull a lever: the ball slides down and springs back; the setting flips at the bottom of the pull */
+function pullLever(el, action) {
+  el.classList.remove('pulling'); void el.offsetWidth; el.classList.add('pulling');
+  setTimeout(action, 230);
+  setTimeout(() => el.classList.remove('pulling'), 600);
+}
+themeSwitch.addEventListener('click', () => pullLever(themeSwitch, () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); }));
 
 /* ================================================================== *
  *  CHOREOGRAPHY
@@ -485,7 +491,7 @@ controls.addEventListener('start', () => { idleTime = 0; swayAmt = 0; });
 ui.open.addEventListener('click', openCard);
 ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
-ui.sound.addEventListener('click', () => music.toggle());
+ui.sound.addEventListener('click', () => pullLever(ui.sound, () => music.toggle()));
 
 // a share link carries its photos and letters after #card=
 const SHARE_BASE = 'https://shayensun.github.io/FlashyChristmasCard/';
@@ -512,38 +518,129 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) { while (!fn()) await wait(100); }
 
 const videoBtn = document.getElementById('videoBtn');
-videoBtn.addEventListener('click', async () => {
-  if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
-    showModal('Sorry', 'This browser can’t record video. Try Chrome, Edge or Safari on a computer.'); return;
+const VIDEO_FPS = 30;
+
+/** Smooth export: render every frame at a fixed 1/30 s step and encode it to MP4 (WebCodecs).
+ *  It doesn't matter how fast the computer renders, so the video never stutters. */
+async function renderVideoMP4(progress) {
+  const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
+  const portrait = window.innerWidth < window.innerHeight;
+  const vw = portrait ? 720 : 1280, vh = portrait ? 1280 : 720;
+  let vcfg = null;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) {
+    const c = { codec, width: vw, height: vh, bitrate: 10_000_000, framerate: VIDEO_FPS };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; } } catch (e) { /* try next */ }
   }
+  if (!vcfg) throw new Error('no H.264 encoder');
+  const acfg = { codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 128000 };
+  let audioOk = false;
+  try { audioOk = typeof AudioEncoder !== 'undefined' && (await AudioEncoder.isConfigSupported(acfg)).supported; } catch (e) { audioOk = false; }
+
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
+    video: { codec: 'avc', width: vw, height: vh },
+    ...(audioOk ? { audio: { codec: 'aac', sampleRate: 44100, numberOfChannels: 2 } } : {}),
+  });
+  let encErr = null;
+  const venc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
+  venc.configure(vcfg);
+
+  // take over the renderer: fixed size, our own clock
+  renderer.setAnimationLoop(null);
+  const pr = renderer.getPixelRatio(), aspect = camera.aspect;
+  renderer.setPixelRatio(1); renderer.setSize(vw, vh, false);
+  composer.setPixelRatio(1); composer.setSize(vw, vh); bloom.setSize(vw, vh);
+  camera.aspect = vw / vh; camera.updateProjectionMatrix();
+  tree.uniforms.uScale.value = pointScale(); auroraU.uAspect.value = vw / vh;
+  const dt = 1 / VIDEO_FPS;
+  let n = 0;
+  const shoot = async () => {
+    clock.elapsedTime += dt;
+    frame(dt);
+    const vf = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
+    venc.encode(vf, { keyFrame: n % 60 === 0 });
+    vf.close();
+    n++;
+    if (encErr) throw encErr;
+    while (venc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+    if (n % 3 === 0) { progress(Math.min(0.97, n / (VIDEO_FPS * 20))); await new Promise((r) => setTimeout(r, 0)); }
+    else await Promise.resolve();
+  };
+  try {
+    idleTime = 10; swayAmt = 1;
+    for (let i = 0; i < VIDEO_FPS * 2.5; i++) await shoot();          // the cover, swaying
+    const openAt = n / VIDEO_FPS;
+    openCard();
+    while (!(state === 'open' && !growing) && n < VIDEO_FPS * 40) await shoot();
+    for (let i = 0; i < VIDEO_FPS * 2.5; i++) await shoot();          // admire the tree
+    await venc.flush();
+    if (audioOk) {
+      const buf = await music.renderOffline(n / VIDEO_FPS, openAt);
+      const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { encErr = e; } });
+      aenc.configure(acfg);
+      const L = buf.getChannelData(0), R = buf.getChannelData(1), N = buf.length, STEP = 4096;
+      for (let o = 0; o < N; o += STEP) {
+        const k = Math.min(STEP, N - o), data = new Float32Array(k * 2);
+        data.set(L.subarray(o, o + k), 0); data.set(R.subarray(o, o + k), k);
+        const ad = new AudioData({ format: 'f32-planar', sampleRate: 44100, numberOfFrames: k, numberOfChannels: 2, timestamp: Math.round((o / 44100) * 1e6), data });
+        aenc.encode(ad); ad.close();
+      }
+      await aenc.flush();
+    }
+    muxer.finalize();
+    return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  } finally {
+    renderer.setPixelRatio(pr); camera.aspect = aspect; camera.updateProjectionMatrix();
+    composer.setPixelRatio(pr);
+    resize();
+    clock.getDelta();
+    renderer.setAnimationLoop(loop);
+  }
+}
+
+/** Fallback for browsers without WebCodecs: record the screen in real time. */
+async function recordVideoRealtime() {
   const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-  if (!type) { showModal('Sorry', 'This browser can’t record video.'); return; }
+  if (!type) throw new Error('no recorder');
+  const stream = canvas.captureStream(30);
+  const audio = music.stream();
+  if (audio) audio.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise((r) => { rec.onstop = r; });
+  rec.start(250);
+  idleTime = 10; swayAmt = 1;
+  await wait(2500);
+  openCard();
+  await until(() => state === 'open' && !growing);
+  await wait(2500);
+  rec.stop(); await done;
+  return new Blob(chunks, { type: type.split(';')[0] });
+}
+
+videoBtn.addEventListener('click', async () => {
   videoBtn.disabled = true;
   try {
-    // start from a closed card
     if (state === 'open') { await until(() => !growing); await closeCard(); }
     await until(() => state === 'closed');
-    const stream = canvas.captureStream(30);
-    const audio = music.stream();
-    if (audio) audio.getAudioTracks().forEach((t) => stream.addTrack(t));
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
-    const chunks = [];
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const done = new Promise((r) => { rec.onstop = r; });
-    showModal('Recording…', '<span class="recording-dot"></span>Recording the card. This takes about 20 seconds; keep this tab open.');
-    modal.classList.remove('open');
-    document.body.classList.add('recording');
-    rec.start(250);
-    idleTime = 10; swayAmt = 1;                 // a little sway on the closed card first
-    await wait(2500);
-    openCard();
-    await until(() => state === 'open' && !growing);
-    await wait(2500);
-    rec.stop();
-    await done;
-    document.body.classList.remove('recording');
-    const blob = new Blob(chunks, { type: type.split(';')[0] });
-    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    let blob;
+    if (typeof VideoEncoder !== 'undefined') {
+      showModal('Making your video…', 'Rendering every frame so the video is perfectly smooth. <b id="vidPct">0%</b>');
+      try {
+        blob = await renderVideoMP4((p) => { const el = document.getElementById('vidPct'); if (el) el.textContent = Math.round(p * 100) + '%'; });
+      } catch (e) {
+        console.warn('Frame-by-frame export failed, recording in real time instead', e);
+        if (state !== 'closed') { await until(() => !growing); await closeCard(); }
+      }
+    }
+    if (!blob) {
+      if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) throw new Error('no recording support');
+      showModal('Recording…', '<span class="recording-dot"></span>Recording the card in real time (about 20 seconds). Keep this tab in front.');
+      modal.classList.remove('open');
+      blob = await recordVideoRealtime();
+    }
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const url = URL.createObjectURL(blob);
     const file = new File([blob], `christmas-card.${ext}`, { type: blob.type });
     const canShare = navigator.canShare && navigator.canShare({ files: [file] });
@@ -554,8 +651,7 @@ videoBtn.addEventListener('click', async () => {
     const sv = document.getElementById('shareVideo');
     if (sv) sv.addEventListener('click', () => navigator.share({ files: [file], title: 'Merry Christmas' }).catch(() => {}));
   } catch (e) {
-    document.body.classList.remove('recording');
-    showModal('Sorry', 'The recording didn’t work in this browser. If you’re in a preview window, open the card on its own page (GitHub Pages) and try again.');
+    showModal('Sorry', 'This browser couldn’t make the video. Chrome, Edge or Safari on a computer works best; open the card on its own page (not inside a preview).');
   } finally { videoBtn.disabled = false; }
 });
 
@@ -605,6 +701,7 @@ function resize() {
 window.addEventListener('resize', resize);
 
 let snowAccum = 0;
+const loop = () => frame(Math.min(clock.getDelta(), 0.05));
 function frame(dt, render = true) {
   const t = clock.elapsedTime;
   runTweens(dt);
@@ -707,6 +804,6 @@ async function boot() {
       get state() { return state; } };
     return;
   }
-  renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
+  renderer.setAnimationLoop(loop);
 }
 boot();

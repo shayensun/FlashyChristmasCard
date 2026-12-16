@@ -230,37 +230,24 @@ body.day .deco-item { background: rgba(122, 27, 34, 0.06); }
 body.sparkler-cursor, body.sparkler-cursor * { cursor: none !important; }
 body.sparkler-cursor #decoPanel input, body.sparkler-cursor #decoPanel textarea { cursor: text !important; }
 
-/* ---------- lever switches (day/night, music) ---------- */
-.switch {
-  position: relative;
-  width: 64px; height: 34px;
-  margin-top: 4px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 214, 140, 0.55);
-  background: rgba(20, 26, 50, 0.6);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.3s, box-shadow 0.3s;
-}
-.switch .knob {
-  position: absolute; top: 3px; left: 3px;
-  width: 26px; height: 26px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff8e6, #f0c66b 70%, #b8862f);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-  transition: transform 0.35s cubic-bezier(.5, 1.6, .5, 1);
-}
-.switch[aria-checked="true"] .knob { transform: translateX(30px); }
-.switch .knob::after { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; line-height: 1; color: #6b3a10; }
-.switch.theme[aria-checked="true"] .knob::after { content: "☾"; }
-.switch.theme[aria-checked="false"] .knob::after { content: "☀"; color: #b8560f; }
-.switch.music .knob::after { content: "♪"; color: #7a1b22; }
-.switch.music[aria-checked="false"] .knob { filter: grayscale(0.6) brightness(0.9); }
-.switch.music[aria-checked="true"] { background: rgba(120, 30, 40, 0.75); box-shadow: 0 0 14px rgba(255, 190, 90, 0.45); }
-.switch.theme[aria-checked="false"] { background: rgba(255, 238, 200, 0.85); border-color: rgba(122, 27, 34, 0.4); }
-body.day .switch.music { background: rgba(255, 250, 240, 0.8); border-color: rgba(122, 27, 34, 0.4); }
-body.day .switch.music[aria-checked="true"] { background: rgba(179, 32, 43, 0.85); }
-.switch:focus-visible { outline: 2px solid #f2cf74; outline-offset: 2px; }
+/* ---------- pull levers (day/night, music) ---------- */
+.top-bar { align-items: flex-start; }
+.lever { position: relative; width: 48px; height: 90px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
+.lever .lv { position: absolute; top: 2px; left: 50%; height: 86px; width: 32.5px; transform: translateX(-50%); }
+.lever .base, .lever .stick, .lever .ball { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lever .stick { transform-origin: 50% 78.1%; }
+.lever .ball { background: url(assets/lever-ball.png) center / 100% 100% no-repeat; }
+.lever .ball::after { position: absolute; left: 50%; top: 14.7%; transform: translate(-50%, -50%); font-size: 13px; font-weight: 700; line-height: 1; color: #fff6e4; text-shadow: 0 0 2px rgba(80,10,10,.6); }
+.lever.theme[aria-checked="true"] .ball::after { content: "☾"; }
+.lever.theme[aria-checked="false"] .ball::after { content: "☀"; }
+.lever.music .ball::after { content: "♪"; }
+.lever.music[aria-checked="false"] .ball { filter: saturate(0.35) brightness(0.92); }
+.lever.music[aria-checked="false"] .ball::after { opacity: 0.55; }
+.lever.pulling .ball { animation: leverBall 0.55s cubic-bezier(.3,.7,.4,1); }
+.lever.pulling .stick { animation: leverStick 0.55s cubic-bezier(.3,.7,.4,1); }
+@keyframes leverBall { 0% { transform: none; } 42% { transform: translateY(55%); } 70% { transform: translateY(-4%); } 100% { transform: none; } }
+@keyframes leverStick { 0% { transform: none; } 42% { transform: scaleY(0.15); } 70% { transform: scaleY(1.03); } 100% { transform: none; } }
+.lever:focus-visible { outline: 2px solid #f2cf74; outline-offset: 2px; border-radius: 8px; }
 
 /* ---------- save video / share link ---------- */
 .top-left { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 14px; display: flex; gap: 8px; z-index: 6; flex-wrap: wrap; }

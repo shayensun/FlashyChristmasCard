@@ -14,9 +14,9 @@ A 3D holographic Christmas card that runs in the browser.
 
 **Pointer:** your mouse becomes a sparkler.
 
-**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). Pull the ☀/☾ switch in the top right to change it; the ♪ switch turns the music on and off. `?theme=day` or `?theme=night` in the link picks one.
+**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). Pull the lever in the top right to switch day/night (the ball shows ☀ or ☾); the second lever turns the music on and off (♪). `?theme=day` or `?theme=night` in the link picks one.
 
-**Save video:** records the whole thing (tilting cover, opening, the tree lighting up, with music) and gives you an MP4 or WebM to download or share. Use it on the real page (GitHub Pages), not inside a preview window.
+**Save video:** makes a 20-second MP4 of the whole thing (tilting cover, opening, the tree lighting up, with music). It renders every frame one by one at 30 fps and encodes them with WebCodecs, so the video is smooth even on a slow computer. Browsers without WebCodecs (Firefox) fall back to recording the screen. Use it on the real page (GitHub Pages), not inside a preview window.
 
 **Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB.
 
