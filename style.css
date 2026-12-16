@@ -231,34 +231,9 @@ body.day .deco-item { background: rgba(122, 27, 34, 0.06); }
 body.sparkler-cursor, body.sparkler-cursor * { cursor: none !important; }
 body.sparkler-cursor #decoPanel input, body.sparkler-cursor #decoPanel textarea { cursor: text !important; }
 
-/* ---------- picture buttons, toggle and dial ---------- */
-.top-bar, .top-left { align-items: flex-start; gap: 6px; }
-.imgbtn, .toggle, .dial { position: relative; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0;
-  filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); transition: transform .15s ease, filter .2s; }
-.imgbtn img { height: 72px; width: auto; display: block; }
-.imgbtn:hover, .toggle:hover, .dial:hover { transform: translateY(-1px); filter: drop-shadow(0 5px 9px rgba(0,0,0,.35)) brightness(1.04); }
-.imgbtn:active { transform: translateY(2px) scale(.97); filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
-.imgbtn:disabled { opacity: .55; }
-.toggle { width: 88px; height: 52px; margin-top: 10px; }
-.toggle img, .toggle svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.toggle .tsun { inset: auto; left: 12%; top: 19%; width: 24%; height: auto; opacity: 0; transition: opacity .25s; }
-.toggle .tmoon { transition: opacity .25s; }
-.toggle .tknob { transition: transform .35s cubic-bezier(.5, 1.5, .5, 1); }
-.toggle[aria-checked="false"] .tknob { transform: translateX(-34%); }
-.toggle[aria-checked="false"] .tmoon { opacity: 0; }
-.toggle[aria-checked="false"] .tsun { opacity: 1; }
-.dial { width: 69px; height: 72px; }
-.dial img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.dial .dface { transform-origin: 51.6% 38.1%; transform: rotate(-60deg); transition: transform .45s cubic-bezier(.4, 1.4, .5, 1), filter .3s; filter: saturate(.7) brightness(.95); }
-.dial[aria-checked="true"] .dface { transform: rotate(0deg); filter: none; }
-.dial[aria-checked="true"] { filter: drop-shadow(0 0 10px rgba(255, 200, 110, .7)) drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
-.imgbtn:focus-visible, .toggle:focus-visible, .dial:focus-visible { outline: 2px solid #f2cf74; outline-offset: 2px; border-radius: 12px; }
+/* ---------- music button + viewer mode ---------- */
+.icon-btn[aria-checked="true"] { opacity: 1; box-shadow: 0 0 16px rgba(255, 190, 90, 0.55); }
 body.viewer .editor-only, body.viewer #decoPanel { display: none !important; }
-@media (max-width: 600px) {
-  .imgbtn img { height: 50px; }
-  .toggle { width: 66px; height: 39px; margin-top: 6px; }
-  .dial { width: 50px; height: 52px; }
-}
 
 /* ---------- save video / share link ---------- */
 .top-left { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 14px; display: flex; gap: 8px; z-index: 6; flex-wrap: wrap; }

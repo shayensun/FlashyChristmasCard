@@ -314,6 +314,7 @@ function applyTheme(name) {
 function updateThemeSwitch() {
   const night = themeName === 'night';
   themeSwitch.setAttribute('aria-checked', String(night));
+  themeSwitch.textContent = night ? '☾ Night' : '☀ Day';
   themeSwitch.title = night ? 'Night — pull for day' : 'Day — pull for night';
 }
 themeSwitch.addEventListener('click', () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); });
@@ -387,10 +388,14 @@ function orbitToFront(dist, dur) {
 const ui = {
   hint: document.getElementById('hint'), open: document.getElementById('openBtn'),
   replay: document.getElementById('replayBtn'), close: document.getElementById('closeBtn'),
-  sound: document.getElementById('sound'),
+  sound: document.getElementById('sound'), makeOwn: document.getElementById('makeOwnBtn'),
 };
 const music = createMusic(ui.sound);
-function showButtons(which) { for (const k of ['open', 'replay', 'close']) ui[k].classList.toggle('hidden', !which.includes(k)); }
+function showButtons(which) {
+  for (const k of ['open', 'replay', 'close']) ui[k].classList.toggle('hidden', !which.includes(k));
+  // someone who received the card gets an invitation to make their own once the tree is lit
+  ui.makeOwn.classList.toggle('hidden', !(VIEWER && which.includes('replay')));
+}
 
 async function openCard() {
   if (state !== 'closed') return;
@@ -481,6 +486,10 @@ ui.open.addEventListener('click', openCard);
 ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
 ui.sound.addEventListener('click', () => music.toggle());
+ui.makeOwn.addEventListener('click', () => {
+  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_BASE;
+  window.open(base, '_blank') || (location.href = base);
+});
 
 // a share link carries its photos and letters after #card=
 const SHARE_BASE = 'https://shayensun.github.io/FlashyChristmasCard/';

@@ -14,11 +14,11 @@ A 3D holographic Christmas card that runs in the browser.
 
 **Pointer:** your mouse becomes a sparkler.
 
-**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). The toggle in the top right switches day and night; the dial turns the music on and off. `?theme=day` or `?theme=night` in the link picks one.
+**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). The ☾ Night / ☀ Day button in the top right switches between them; ♪ turns the music on and off. `?theme=day` or `?theme=night` in the link picks one.
 
 **Save video:** makes a 20-second MP4 of the whole thing (tilting cover, opening, the tree lighting up, with music). It renders every frame one by one at 30 fps and encodes them with WebCodecs, so the video is smooth even on a slow computer. Browsers without WebCodecs (Firefox) fall back to recording the screen. Use it on the real page (GitHub Pages), not inside a preview window.
 
-**Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB. Whoever opens the link sees just the card: no Save video, Share link or Photos & letters buttons.
+**Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB. Whoever opens the link sees just the card: no Save video, Share link or Photos & letters buttons. When the tree has finished lighting up, they get a **Make my own card** button that opens a fresh card to decorate.
 
 Built with [three.js](https://threejs.org/), with no build step.
 
@@ -30,7 +30,6 @@ Built with [three.js](https://threejs.org/), with no build step.
 | `scene-mid.webp` | Picture layer 2: shops, sidewalks, road and people |
 | `scene-front.webp` | Picture layer 3: candle lanterns, gift basket, string of lights |
 | `scene-contour.png` | Outlines that light up in the holo band (red = tree, green = front objects) |
-| `btn-*.png`, `tog-*.png`, `dial-*.png` | The buttons, day/night toggle and music dial |
 | `cover-plate.jpg` | Watercolour paper with bows, holly and snowflakes |
 | `cover-vignette.png` | The soft oval the picture shows through |
 | `cover-foil.png` | Which decorations flash as foil (red = gold foil, green = red bows) |
