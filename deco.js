@@ -223,7 +223,11 @@ export function createDecorations() {
 }
 
 /* ------------------------------ viewer (tap an ornament) ---------- */
+let onOpen = null;
+/** called whenever someone opens a photo or letter on the tree */
+export function setOnOpen(fn) { onOpen = fn; }
 export function showViewer(item) {
+  if (onOpen) onOpen(item);
   const v = document.getElementById('viewer');
   const body = v.querySelector('.viewer-body');
   if (item.type === 'photo') {
@@ -257,6 +261,7 @@ export function initPanel(onChange) {
       <div class="deco-item" data-id="${esc(it.id)}">
         ${it.type === 'photo' ? `<img src="${esc(it.src)}" alt="">` : '<span class="env">✉</span>'}
         <span class="label">${esc(it.type === 'photo' ? (it.caption || 'Photo') : (it.to ? 'To ' + it.to : 'Letter'))}</span>
+        ${it.type === 'letter' ? '<button class="edit" title="Edit" aria-label="Edit">✎</button>' : ''}
         <button class="del" title="Remove" aria-label="Remove">✕</button>
       </div>`).join('');
   }
@@ -267,7 +272,25 @@ export function initPanel(onChange) {
   }
   restore.addEventListener('click', async () => { setHidden([]); await refresh(); });
 
+  let editing = null;
+  const submitBtn = form.querySelector('button[type=submit]');
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button'; cancelBtn.className = 'btn ghost'; cancelBtn.textContent = 'Cancel'; cancelBtn.hidden = true;
+  form.appendChild(cancelBtn);
+  function stopEditing() { editing = null; form.reset(); submitBtn.textContent = 'Hang it on the tree'; cancelBtn.hidden = true; }
+  cancelBtn.addEventListener('click', stopEditing);
   list.addEventListener('click', async (e) => {
+    const ed = e.target.closest('.edit');
+    if (ed) {
+      const it = items.find((x) => x.id === ed.closest('.deco-item').dataset.id);
+      if (!it) return;
+      editing = it;
+      form.elements.to.value = it.to || ''; form.elements.text.value = it.text || ''; form.elements.from.value = it.from || '';
+      submitBtn.textContent = 'Save changes'; cancelBtn.hidden = false;
+      form.elements.text.focus();
+      say('Editing this letter.');
+      return;
+    }
     const btn = e.target.closest('.del'); if (!btn) return;
     const id = btn.closest('.deco-item').dataset.id;
     if (id.startsWith('repo-')) setHidden([...getHidden(), id]);
@@ -296,19 +319,21 @@ export function initPanel(onChange) {
     const fd = new FormData(form);
     const text = String(fd.get('text') || '').trim();
     if (!text) { say('Write something first.'); return; }
-    await dbPut({ id: 'l' + Date.now(), type: 'letter', to: String(fd.get('to') || '').trim(), text, from: String(fd.get('from') || '').trim(), created: Date.now() });
-    form.reset(); say('Your letter is hanging on the tree.');
+    const fields = { to: String(fd.get('to') || '').trim(), text, from: String(fd.get('from') || '').trim() };
+    if (editing && !editing.repo) {
+      await dbPut({ ...editing, ...fields });
+      say('Letter updated.');
+    } else if (editing && editing.repo) {
+      // a shared letter: keep an edited copy here and hide the original
+      setHidden([...getHidden(), editing.id]);
+      await dbPut({ id: 'l' + Date.now(), type: 'letter', ...fields, created: Date.now() });
+      say('Letter updated.');
+    } else {
+      await dbPut({ id: 'l' + Date.now(), type: 'letter', ...fields, created: Date.now() });
+      say('Your letter is hanging on the tree.');
+    }
+    stopEditing();
     await refresh();
-  });
-  panel.querySelector('#exportBtn').addEventListener('click', () => {
-    const data = { items: items.map(({ type, src, caption, to, text, from }) => (type === 'photo' ? { type, src, caption } : { type, to, text, from })) };
-    try {
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'decorations.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      say('Saved decorations.json. Put it in the repo to share these with everyone.');
-    } catch (err) { say('Download is blocked here. Open the GitHub Pages version to export.'); }
   });
   document.getElementById('decoBtn').addEventListener('click', () => panel.classList.add('open'));
   panel.querySelector('.close').addEventListener('click', () => panel.classList.remove('open'));

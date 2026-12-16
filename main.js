@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as ART from './art.js';
 import { createTree } from './tree.js';
-import { createDecorations, initPanel, showViewer, setSharedItems, encodeShare, decodeShare, getItems } from './deco.js';
+import { createDecorations, initPanel, showViewer, setSharedItems, encodeShare, decodeShare, getItems, setOnOpen } from './deco.js';
 import { createMusic } from './music.js';
 import { initSparkler } from './sparkler.js';
 
@@ -147,7 +147,7 @@ const snowTexture = new THREE.CanvasTexture(coverSnow.canvas);
 snowTexture.wrapS = snowTexture.wrapT = THREE.RepeatWrapping;
 const coverU = {
   tPlate: { value: null }, tFoil: { value: null }, tVig: { value: null }, tSnow: { value: snowTexture },
-  tBg: { value: null }, tMid: { value: null }, tPeople: { value: null }, tContour: { value: null },
+  tBg: { value: null }, tMid: { value: null }, tFront: { value: null }, tContour: { value: null },
   uView: { value: new THREE.Vector2() }, uTime: { value: 0 }, uShade: { value: 1 },
 };
 const coverMat = new THREE.ShaderMaterial({
@@ -155,11 +155,8 @@ const coverMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
-    uniform sampler2D tPlate, tFoil, tVig, tSnow, tBg, tMid, tPeople, tContour;
+    uniform sampler2D tPlate, tFoil, tVig, tSnow, tBg, tMid, tFront, tContour;
     uniform vec2 uView; uniform float uTime, uShade;
-    const vec2 PS = vec2(1024.0, 1536.0);   // cover artwork size (px)
-    const vec2 SC = vec2(506.0, 772.0);     // where the picture sits (centre, from top)
-    const vec2 SS = vec2(840.0, 1183.0);    // and how big it is
     vec3 spectrum(float t){ return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -170,23 +167,21 @@ const coverMat = new THREE.ShaderMaterial({
       float vig = texture2D(tVig, q).r;
 
       // the picture in three layers, each at its own depth:
-      //   background (tree + sky)  →  shops and sidewalks on both sides  →  people on the road (subject, in front)
-      vec2 px = vec2(q.x * PS.x, (1.0 - q.y) * PS.y);
-      vec2 su = (px - SC) / SS + 0.5;
-      vec2 vv = vec2(v.x, -v.y);
-      vec2 uB = su - vv * 0.055, uM = su - vv * 0.022, uP = su + vv * 0.02;
-      #define TEX(t, u) texture2D(t, vec2(u.x, 1.0 - u.y))
-      vec3 sc = TEX(tBg, uB).rgb;
-      float treeLine = TEX(tContour, uB).r;
-      vec4 mid = TEX(tMid, uM);
+      //   background: the tree, its star and the sky
+      //   middle:     the shops, sidewalks, road and the people on it
+      //   front:      the candle lanterns, the gift basket and the string of lights (pops forward)
+      vec2 uB = q - v * 0.04, uM = q - v * 0.018, uF = q + v * 0.014;
+      vec3 sc = texture2D(tBg, uB).rgb;
+      float treeLine = texture2D(tContour, uB).r;
+      vec4 mid = texture2D(tMid, uM);
       sc = mix(sc, mid.rgb, mid.a);
       treeLine *= 1.0 - mid.a;
-      float shadow = texture2D(tPeople, vec2(uP.x - 0.006, 1.0 - uP.y - 0.004), 2.0).a;   // people cast a soft shadow
-      sc *= 1.0 - 0.35 * shadow;
-      vec4 pe = TEX(tPeople, uP);
-      sc = mix(sc, pe.rgb, pe.a);
-      float peopleLine = TEX(tContour, uP).g;
-      treeLine *= 1.0 - pe.a;
+      float shadow = texture2D(tFront, uF + vec2(-0.006, -0.004), 2.0).a;     // the front objects cast a soft shadow
+      sc *= 1.0 - 0.3 * shadow;
+      vec4 fr = texture2D(tFront, uF);
+      sc = mix(sc, fr.rgb, fr.a);
+      float frontLine = texture2D(tContour, uF).g;
+      treeLine *= 1.0 - fr.a;
       vec4 sn = texture2D(tSnow, q + v * 0.018);           // snow falls only inside the picture
       sc = mix(sc, vec3(1.0), sn.a * 0.6);
       sc = max(mix(vec3(luma(sc)), sc, 1.18), 0.0);                    // keep the picture's colour rich
@@ -201,7 +196,7 @@ const coverMat = new THREE.ShaderMaterial({
       float warm = smoothstep(0.06, 0.3, sc.r - sc.b);
       float foil = smoothstep(0.5, 0.85, luma(sc)) * warm;              // lights, star, gold ornaments
       sc = mix(sc, sc * (0.55 + spec * 0.6) + spec * (0.15 + 0.25 * lines) * band, foil * (0.25 + 0.75 * band));
-      sc += (spec * 0.9 + 0.15) * (treeLine * 0.6 + peopleLine) * smoothstep(0.08, 0.7, band) * 0.75;   // outlines light up in the band
+      sc += (spec * 0.9 + 0.15) * (treeLine * 0.6 + frontLine) * smoothstep(0.08, 0.7, band) * 0.75;   // outlines light up in the band
       float h = hash(floor(q * vec2(300.0, 450.0)));
       float tw = pow(max(0.0, sin(h * 90.0 + v.x * 30.0 + v.y * 24.0 + uTime * 1.5)), 20.0);
       sc += spec * step(0.97, h) * tw * (0.45 + band * 1.2);
@@ -307,8 +302,8 @@ function applyTheme(name) {
   themeName = name;
   const night = name === 'night';
   auroraU.uNight.value = night ? 1 : 0;
-  ambient.color.set(night ? 0xc8d0f0 : 0xffffff); ambient.intensity = night ? 0.5 : 2.3;
-  keyLight.intensity = night ? 0.75 : 1.6;
+  ambient.color.set(night ? 0xc8d0f0 : 0xffffff); ambient.intensity = night ? 0.85 : 2.3;
+  keyLight.intensity = night ? 1.1 : 1.6;
   // by day the colours should stay true to the paper background, so no filmic tone mapping
   renderer.toneMapping = night ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
   bloom.enabled = night;
@@ -321,13 +316,7 @@ function updateThemeSwitch() {
   themeSwitch.setAttribute('aria-checked', String(night));
   themeSwitch.title = night ? 'Night — pull for day' : 'Day — pull for night';
 }
-/** pull a lever: the ball slides down and springs back; the setting flips at the bottom of the pull */
-function pullLever(el, action) {
-  el.classList.remove('pulling'); void el.offsetWidth; el.classList.add('pulling');
-  setTimeout(action, 230);
-  setTimeout(() => el.classList.remove('pulling'), 600);
-}
-themeSwitch.addEventListener('click', () => pullLever(themeSwitch, () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); }));
+themeSwitch.addEventListener('click', () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); });
 
 /* ================================================================== *
  *  CHOREOGRAPHY
@@ -433,7 +422,7 @@ function startGrowing() {
   tree.flare.material.opacity = 0;
   tree.beamU.uFade.value = 0;
   decos.hide();
-  letterShown = 0; drawLetterPage(currentLetter, 0);
+  letterShown = 0; drawLetterPage(null, 0);
   spinStart = -1; starDone = false;
   growT = -SWEEP_TIME;
   growing = true;
@@ -491,17 +480,25 @@ controls.addEventListener('start', () => { idleTime = 0; swayAmt = 0; });
 ui.open.addEventListener('click', openCard);
 ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
-ui.sound.addEventListener('click', () => pullLever(ui.sound, () => music.toggle()));
+ui.sound.addEventListener('click', () => music.toggle());
 
 // a share link carries its photos and letters after #card=
 const SHARE_BASE = 'https://shayensun.github.io/FlashyChristmasCard/';
-if (location.hash.startsWith('#card=')) {
-  try { setSharedItems(await decodeShare(location.hash.slice(6))); } catch (e) { console.warn('Could not read the shared card', e); }
+const VIEWER = location.hash.startsWith('#card=');      // opened from a share link: just the card, no editing buttons
+if (VIEWER) {
+  document.body.classList.add('viewer');
+  try { setSharedItems(await decodeShare(location.hash.slice(6))); } catch (e) { console.warn('Could not read the shared card', e); setSharedItems([]); }
 }
-let currentLetter = null;
-let letterShown = 0;          // 0 → 1: the letter fades onto the page once the tree is lit
+let currentLetter = null;    // the letter that has been opened on the tree (null until then)
+let letterShown = 0;          // 0 → 1: it fades onto the page
+setOnOpen((item) => {
+  if (item.type === 'letter') { if (!currentLetter || currentLetter.id !== item.id) { currentLetter = item; letterShown = 0; } }
+});
 initPanel(async (items) => {
-  currentLetter = items.find((it) => it.type === 'letter') || null;
+  if (currentLetter) {         // keep the page in step if that letter was edited or removed
+    currentLetter = items.find((it) => it.id === currentLetter.id) || null;
+    if (!currentLetter) letterShown = 0;
+  }
   drawLetterPage(currentLetter, letterShown);   // the letter is also written inside the card
   await decos.build(items);
   if (starDone) decos.popIn();
@@ -660,7 +657,7 @@ document.getElementById('shareBtn').addEventListener('click', async () => {
   const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_BASE;
   try {
     const items = getItems();
-    link = items.length ? `${base}#card=${await encodeShare(items)}` : base;
+    link = `${base}#card=${await encodeShare(items)}`;
   } catch (e) { link = base; }
   let copied = false;
   try { await navigator.clipboard.writeText(link); copied = true; } catch (e) { /* show it instead */ }
@@ -752,7 +749,7 @@ function frame(dt, render = true) {
       }
     }
   }
-  if (starDone && letterShown < 1 && currentLetter) {
+  if (currentLetter && letterShown < 1 && state === 'open' && !growing) {
     letterShown = Math.min(1, letterShown + dt / 1.4);
     drawLetterPage(currentLetter, easeOutCubic(letterShown));
   }
@@ -782,13 +779,13 @@ const loadTex = (url, color = true) => new Promise((res, rej) => new THREE.Textu
 
 async function boot() {
   initSparkler();
-  const [plate, foil, vig, bgL, midL, peopleL, contour, dayBg] = await Promise.all([
+  const [plate, foil, vig, bgL, midL, frontL, contour, dayBg] = await Promise.all([
     loadTex('assets/cover-plate.jpg'), loadTex('assets/cover-foil.png', false), loadTex('assets/cover-vignette.png', false),
-    loadTex('assets/scene-bg.jpg'), loadTex('assets/scene-mid.webp'), loadTex('assets/scene-people.webp'),
+    loadTex('assets/scene-bg.jpg'), loadTex('assets/scene-mid.webp'), loadTex('assets/scene-front.webp'),
     loadTex('assets/scene-contour.png', false), loadTex('assets/bg-day.jpg'),
   ]);
   coverU.tPlate.value = plate; coverU.tFoil.value = foil; coverU.tVig.value = vig;
-  coverU.tBg.value = bgL; coverU.tMid.value = midL; coverU.tPeople.value = peopleL; coverU.tContour.value = contour;
+  coverU.tBg.value = bgL; coverU.tMid.value = midL; coverU.tFront.value = frontL; coverU.tContour.value = contour;
   auroraU.tDay.value = dayBg; auroraU.uImgAspect.value = dayBg.image.width / dayBg.image.height;
   try { await Promise.race([Promise.all([document.fonts.load('40px "Caveat"'), document.fonts.load('600 40px "Caveat"')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* system font */ }
   drawLetterPage(currentLetter, letterShown);   // again, now that the handwriting font is ready

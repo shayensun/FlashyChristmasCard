@@ -98,7 +98,7 @@ export function createTree() {
     const t = rand(), h = t * 0.95;
     const a = -t * 4.2 * Math.PI * 2 + 1.3;
     const r = radiusAt(h) * 1.02 + 0.03;
-    col.setRGB(0.62, 0.48 + rand() * 0.06, 0.24 + rand() * 0.1);
+    col.setRGB(1.0, 0.82 + rand() * 0.08, 0.36 + rand() * 0.08);          // by day: warm, lit bulbs
     coln.setRGB(0.95, 0.7 + rand() * 0.08, 0.3);
     push(Math.cos(a) * r + (rand() - 0.5) * 0.04, h * TREE_H + (rand() - 0.5) * 0.04, Math.sin(a) * r + (rand() - 0.5) * 0.04,
       col, coln, 0.03 + rand() * 0.018, clamp(h + 0.01, 0, 0.995), 1);
@@ -222,11 +222,11 @@ export function createTree() {
         #ifdef GLOW
           // daytime halo around the string lights and the star
           show *= uDay * ((is(1.0) || is(3.0)) ? 1.0 : 0.0);
-          gl_PointSize *= is(3.0) ? 3.2 : 4.0;
+          gl_PointSize *= is(3.0) ? 3.6 : 4.6;
           gl_PointSize *= 0.8 + 0.4 * sin(uTime * 2.5 + aPhase * 30.0);
         #endif
         gl_PointSize *= step(0.0, since) * show;
-        vec3 base = mix(aColorN, aColor, uDay) * (is(3.0) ? 0.6 : 1.0) * ((is(6.0) || is(7.0)) ? 0.8 : 1.0);
+        vec3 base = mix(aColorN, aColor, uDay) * ((is(6.0) || is(7.0)) ? 0.8 : 1.0);
         vColor = mix(base * (1.0 + glint * 0.4), vec3(1.0, 0.96, 0.86), clamp(flash * 0.45, 0.0, 1.0));
         vAlpha = smoothstep(0.0, 0.25, local) * uFade;
         vSpark = night * ((is(0.0) || is(1.0) || is(5.0) || is(6.0)) ? 1.0 : 0.0);
@@ -252,7 +252,7 @@ export function createTree() {
         dayCol = mix(dayCol, vec3(0.62, 0.36, 0.06), wht * 0.85);
         vec3 nightCol = pow(vColor, vec3(2.0)) * 1.05;             // saturated reds and greens, softly lit
         #ifdef GLOW
-          gl_FragColor = vec4(1.0, 0.93, 0.55, pow(smoothstep(0.5, 0.0, d), 1.4) * 0.6 * vAlpha);
+          gl_FragColor = vec4(1.0, 0.88, 0.42, pow(smoothstep(0.5, 0.0, d), 1.3) * 0.8 * vAlpha);
         #else
           gl_FragColor = vec4(mix(nightCol, dayCol, uDay), a * vAlpha);
         #endif

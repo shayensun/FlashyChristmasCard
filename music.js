@@ -9,7 +9,7 @@ export function createMusic(button) {
   ];
   const bass = [48,48,48,48, 53,48,50,55, 48,48,48,48, 53,48,55,48];
   const BEAT = 0.3;
-  const VOL = 0.22;                      // background level
+  const VOL = 0.12;                      // background level
   let ctx = null, master = null, dest = null, on = false, started = false, next = 0, i = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function bell(t, m, vol, dur, c = ctx, out = master) {

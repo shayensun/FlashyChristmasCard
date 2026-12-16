@@ -30,9 +30,9 @@
     <p>Wrapping your card…</p>
   </div>
 
-  <div class="top-left">
-    <button id="videoBtn" class="pill" title="Record the card opening as a video">● Save video</button>
-    <button id="shareBtn" class="pill" title="Copy a link to this card, with your photos and letters">⤴ Share link</button>
+  <div class="top-left editor-only">
+    <button id="videoBtn" class="imgbtn" title="Save a video of the card" aria-label="Save video"><img src="assets/btn-video.png" alt=""></button>
+    <button id="shareBtn" class="imgbtn" title="Copy a link to this card" aria-label="Share link"><img src="assets/btn-share.png" alt=""></button>
   </div>
 
   <!-- export / share results -->
@@ -46,12 +46,16 @@
   </div>
 
   <div class="top-bar">
-    <button id="decoBtn" class="pill" title="Hang photos and letters on the tree">✉ Photos &amp; letters</button>
-    <button id="themeSwitch" class="lever theme" role="switch" aria-checked="true" aria-label="Night mode (pull to switch)">
-      <span class="lv"><img class="base" src="assets/lever-base.png" alt=""><img class="stick" src="assets/lever-stick.png" alt=""><span class="ball"></span></span>
+    <button id="decoBtn" class="imgbtn editor-only" title="Hang photos and letters on the tree" aria-label="Photos and letters"><img src="assets/btn-letters.png" alt=""></button>
+    <button id="themeSwitch" class="toggle" role="switch" aria-checked="true" aria-label="Night mode">
+      <img class="tb" src="assets/tog-base.png" alt="">
+      <img class="tmoon" src="assets/tog-moon.png" alt="">
+      <svg class="tsun" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#6b3a12" stroke-width="3.4" stroke-linecap="round"><circle cx="24" cy="24" r="8.5"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></g></svg>
+      <img class="tknob" src="assets/tog-knob.png" alt="">
     </button>
-    <button id="sound" class="lever music" role="switch" aria-checked="false" aria-label="Music (pull to switch)">
-      <span class="lv"><img class="base" src="assets/lever-base.png" alt=""><img class="stick" src="assets/lever-stick.png" alt=""><span class="ball"></span></span>
+    <button id="sound" class="dial" role="switch" aria-checked="false" aria-label="Music">
+      <img class="db" src="assets/dial-base.png" alt="">
+      <img class="dface" src="assets/dial-face.png" alt="">
     </button>
   </div>
 
@@ -89,9 +93,8 @@
     <section>
       <h3>On the tree</h3>
       <div class="deco-list"></div>
-      <button id="exportBtn" class="btn ghost">Export decorations.json</button>
       <button id="restoreBtn" class="btn ghost" hidden>Bring back removed letters</button>
-      <p class="small">What you add here stays in this browser. To share it with everyone who opens the card, export the file and put it in the repo.</p>
+      <p class="small">What you add here stays in this browser. Use <b>Share link</b> to send the card with everything on it.</p>
     </section>
   </aside>
 

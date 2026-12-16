@@ -2,23 +2,23 @@
 
 A 3D holographic Christmas card that runs in the browser.
 
-**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes. The picture is split into three layers: the tree and sky in the background, the shops and sidewalks on both sides in the middle, and the people walking down the street in front as the subject. When you tilt the card, each layer moves at its own depth. A rainbow light band sweeps across, the outlines light up as the band passes, glitter and star sparkles catch the light, and the gold decorations flash like foil. Snow falls inside the picture. *(Layered holo idea inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
+**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes. The picture is split into three layers: the tree, its star and the sky in the background; the shops, sidewalks, road and people in the middle; and the candle lanterns, the gift basket and the string of lights in front as the subject. When you tilt the card, each layer moves at its own depth. A rainbow light band sweeps across, the outlines light up as the band passes, glitter and star sparkles catch the light, and the gold decorations flash like foil. Snow falls inside the picture. *(Layered holo idea inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
 
 **Opening it:** tap the card. It opens like an ordinary card and lies down flat. A beam of light sweeps in from the left edge of the page to the fold, then spirals up and draws the tree.
 
 **Two trees:** by day, green glitter with coloured baubles and a gold star. By night, dense red, green, white and gold sparkles with a glowing snowflake star and a ring of light.
 
-**Photos & letters:** photos become baubles on the tree. A letter hangs on the tree as an envelope, and once the tree has lit up it also appears written inside the card. A sample letter is there by default; you can remove it.
+**Photos & letters:** photos become baubles on the tree. A letter hangs on the tree as an envelope; once someone has opened it on the tree, it also appears written inside the card. Letters can be edited (✎) or removed (✕), including the sample letter.
 
 **Background:** at night, an aurora across the top quarter over a deep starry sky. By day, cream paper with bows and holly.
 
 **Pointer:** your mouse becomes a sparkler.
 
-**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). Pull the lever in the top right to switch day/night (the ball shows ☀ or ☾); the second lever turns the music on and off (♪). `?theme=day` or `?theme=night` in the link picks one.
+**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). The toggle in the top right switches day and night; the dial turns the music on and off. `?theme=day` or `?theme=night` in the link picks one.
 
 **Save video:** makes a 20-second MP4 of the whole thing (tilting cover, opening, the tree lighting up, with music). It renders every frame one by one at 30 fps and encodes them with WebCodecs, so the video is smooth even on a slow computer. Browsers without WebCodecs (Firefox) fall back to recording the screen. Use it on the real page (GitHub Pages), not inside a preview window.
 
-**Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB.
+**Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB. Whoever opens the link sees just the card: no Save video, Share link or Photos & letters buttons.
 
 Built with [three.js](https://threejs.org/), with no build step.
 
@@ -26,10 +26,11 @@ Built with [three.js](https://threejs.org/), with no build step.
 
 | File | What it is |
 |------|-----------|
-| `scene-bg.jpg` | Picture layer 1: the tree, sky and road (areas hidden behind the shops and people are repainted) |
-| `scene-mid.webp` | Picture layer 2: the shops and sidewalks on both sides, plus the basket and lanterns |
-| `scene-people.webp` | Picture layer 3: the people on the road |
-| `scene-contour.png` | Outlines that light up in the holo band (red = tree, green = people) |
+| `scene-bg.jpg` | Picture layer 1: the tree, its star and the sky |
+| `scene-mid.webp` | Picture layer 2: shops, sidewalks, road and people |
+| `scene-front.webp` | Picture layer 3: candle lanterns, gift basket, string of lights |
+| `scene-contour.png` | Outlines that light up in the holo band (red = tree, green = front objects) |
+| `btn-*.png`, `tog-*.png`, `dial-*.png` | The buttons, day/night toggle and music dial |
 | `cover-plate.jpg` | Watercolour paper with bows, holly and snowflakes |
 | `cover-vignette.png` | The soft oval the picture shows through |
 | `cover-foil.png` | Which decorations flash as foil (red = gold foil, green = red bows) |
@@ -37,23 +38,9 @@ Built with [three.js](https://threejs.org/), with no build step.
 
 ## Hang photos and letters on the tree
 
-**Quick (just you, in this browser):** click **Photos & letters**, then add photos or write a letter. They're saved in your browser. The ✕ next to an item removes it, including the sample letter.
+Click **Photos & letters**: add photos (each becomes a bauble) or write a letter. Letters can be edited (✎) or removed (✕). Everything is kept in your browser; use **Share link** to send the card with all of it on the tree.
 
-**For everyone who opens the card:** the tree also loads `decorations.json` from the repo.
-
-1. Add your photos and letters with the panel, then click **Export decorations.json** (photos are embedded in the file).
-2. Replace `decorations.json` in this repo with the exported file and push.
-
-You can also edit `decorations.json` by hand and point to image files in the repo:
-
-```json
-{
-  "items": [
-    { "type": "photo", "src": "photos/us.jpg", "caption": "Us, 2026" },
-    { "type": "letter", "to": "Emma", "text": "Merry Christmas!", "from": "Shayen" }
-  ]
-}
-```
+`decorations.json` in the repo holds the sample letter that appears on a fresh card. Edit or empty it to change that default.
 
 ## Run it
 
