@@ -9,24 +9,11 @@ import { createTree } from './tree.js';
 import { createDecorations, initPanel, showViewer } from './deco.js';
 import { createMusic } from './music.js';
 
-/* ------------------------------------------------------------------ *
- *  Personalise with URL parameters:
- *  index.html?to=Emma&from=Shayen&msg=Have%20a%20wonderful%20holiday!
- *  &theme=day | night   (default: switches automatically by time of day)
- * ------------------------------------------------------------------ */
 const params = new URLSearchParams(location.search);
-const now = new Date();
-const CONFIG = {
-  to: params.get('to') || 'Friend',
-  from: params.get('from') || '',
-  message: params.get('msg') ||
-    'May your days be merry and bright, your home be filled with warmth and laughter, and the year ahead sparkle with every good thing.',
-  year: now.getMonth() >= 6 ? now.getFullYear() + 1 : now.getFullYear(),
-};
-const DAY_START = 7, DAY_END = 17;   // daytime look between 7:00 and 17:00
+const DAY_START = 7, DAY_END = 17;   // daytime look between 7:00 and 17:00 (viewer's local time)
 
 /* ------------------------------ constants ------------------------- */
-const W = 3, H = 4.2, T = 0.03, RADIUS = 0.13;
+const W = 3, H = 4.5, T = 0.03, RADIUS = 0.1;   // 2:3 card, like the cover artwork
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -39,7 +26,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
@@ -50,63 +37,64 @@ controls.dampingFactor = 0.08;
 controls.enablePan = false;
 controls.rotateSpeed = 0.7;
 
-const ambient = new THREE.AmbientLight(0x8090c0, 0.9);
+const ambient = new THREE.AmbientLight(0xffffff, 1.0);
 scene.add(ambient);
-const keyLight = new THREE.DirectionalLight(0xffe2b8, 2.0);
+const keyLight = new THREE.DirectionalLight(0xfff0dc, 1.6);
 keyLight.position.set(3, 4, 6);
 scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x6f8cff, 1.0);
-rimLight.position.set(-5, 2, -4);
-scene.add(rimLight);
 const treeLight = new THREE.PointLight(0xffc77a, 0, 8, 1.6);
 treeLight.position.set(0, 1.4, 0.4);
 scene.add(treeLight);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.8, 0.5, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.8, 0.5, 0.88);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-/* ------------------------------ 3D falling snow ------------------- */
-const snowU = { uTime: { value: 0 }, uScale: { value: 1 }, uAlpha: { value: 1 } };
-const snow = (() => {
-  const N = 1400, pos = new Float32Array(N * 3), size = new Float32Array(N), phase = new Float32Array(N);
-  const rand = ART.rng(42);
-  for (let i = 0; i < N; i++) {
-    pos[i * 3] = (rand() - 0.5) * 26; pos[i * 3 + 1] = (rand() - 0.5) * 18; pos[i * 3 + 2] = -10 + rand() * 16;
-    size[i] = 0.025 + rand() * 0.06; phase[i] = rand();
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
-  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: snowU,
-    vertexShader: /* glsl */ `
-      uniform float uTime, uScale; attribute float aSize, aPhase; varying float vA;
-      void main(){
-        vec3 p = position;
-        p.y = mod(p.y - uTime * (0.35 + aPhase * 0.5) + 9.0, 18.0) - 9.0;
-        p.x += sin(uTime * 0.6 + aPhase * 30.0) * 0.35;
-        p.z += cos(uTime * 0.4 + aPhase * 20.0) * 0.2;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = aSize * uScale / -mv.z;
-        vA = 0.55 + aPhase * 0.4;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uAlpha; varying float vA;
-      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard;
-        gl_FragColor = vec4(0.93, 0.96, 1.0, smoothstep(0.5, 0.0, d) * vA * uAlpha); }`,
-  }));
-  pts.frustumCulled = false;
-  return pts;
-})();
-scene.add(snow);
+/* ------------------------------ aurora background ----------------- */
+const auroraU = { uTime: { value: 0 }, uNight: { value: 1 }, uAspect: { value: 1 } };
+const aurora = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: auroraU, depthWrite: false, depthTest: false,
+  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    varying vec2 vUv; uniform float uTime, uNight, uAspect;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
+    void main(){
+      vec2 p = vUv;
+      float x = (p.x - 0.5) * uAspect;
+      float t = uTime * 0.05;
+      vec3 skyN = mix(vec3(0.004, 0.008, 0.03), vec3(0.01, 0.03, 0.08), p.y);
+      vec3 skyD = mix(vec3(0.62, 0.72, 0.86), vec3(0.3, 0.46, 0.72), p.y);
+      vec3 aur = vec3(0.0);
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float y0 = 0.42 + 0.13 * fi + 0.07 * sin(x * 1.4 + t * 3.0 + fi * 2.1) + 0.09 * (fbm(vec2(x * 1.6 + fi * 7.0 + t, t * 0.7)) - 0.5);
+        float d = p.y - y0;
+        float curtain = smoothstep(-0.015, 0.012, d) * exp(-max(d, 0.0) * (4.0 + fi * 1.5));
+        float rays = 0.35 + 0.65 * fbm(vec2(x * 16.0 + fi * 3.0 + t * 2.0, t * 1.5));
+        vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.55, 0.3, 1.0), clamp(d * 2.6 + fi * 0.25, 0.0, 1.0));
+        col = mix(col, vec3(0.2, 0.75, 1.0), 0.3 * sin(x * 0.8 + fi + t * 2.0) * 0.5 + 0.15);
+        aur += col * curtain * rays * (0.6 - 0.14 * fi);
+      }
+      float stars = step(0.997, hash(floor(p * vec2(uAspect * 700.0, 700.0)))) * (0.5 + 0.5 * sin(uTime * 2.0 + hash(floor(p * 300.0)) * 40.0));
+      vec3 night = skyN + aur * 0.75 + vec3(stars) * 0.6 * (1.0 - smoothstep(0.3, 0.7, length(aur)));
+      vec3 day = skyD + aur * 0.28;
+      vec3 c = mix(day, night, uNight);
+      c *= 1.0 - 0.25 * length((p - 0.5) * vec2(1.0, 0.8));
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+}));
+aurora.frustumCulled = false;
+aurora.renderOrder = -1000;
+scene.add(aurora);
 
 /* ================================================================== *
- *  THE CARD — two rounded sheets, hinged like an ordinary card
+ *  THE CARD — two sheets of white watercolour paper, hinged like an
+ *  ordinary card. The cover carries the holographic picture.
  * ================================================================== */
 function roundedShape(w, h, r) {
   const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
@@ -126,7 +114,7 @@ function faceGeo(back) {
 }
 const edgeGeo = new THREE.ExtrudeGeometry(SHAPE, { depth: T, bevelEnabled: false, curveSegments: 10 });
 edgeGeo.translate(0, 0, -T / 2);
-const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd9b46a, metalness: 0.65, roughness: 0.35 });
+const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.95 });
 
 function makeSheet(frontMat, backMat) {
   const g = new THREE.Group();
@@ -137,94 +125,91 @@ function makeSheet(frontMat, backMat) {
   return { group: g, front, back };
 }
 
-const tex = (cnv, wrap = false) => {
-  const t = new THREE.CanvasTexture(cnv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = maxAniso;
-  if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-};
-const dataTex = (cnv) => { const t = new THREE.CanvasTexture(cnv); t.colorSpace = THREE.NoColorSpace; return t; };
+/* ---- watercolour paper for the inside and the back ---- */
+const paper = ART.paintPaper(1024, 1536, 5);
+const paperTex = new THREE.CanvasTexture(paper.color);
+paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.anisotropy = maxAniso;
+const paperBump = new THREE.CanvasTexture(paper.bump);
+const paperMat = new THREE.MeshStandardMaterial({ map: paperTex, bumpMap: paperBump, bumpScale: 0.45, roughness: 0.95 });
 
-/* ---- holographic laser cover ---- */
+/* ---- the cover: watercolour paper + holographic picture ---- */
+const coverSnow = new ART.CoverSnow(512, 768);
+const snowTexture = new THREE.CanvasTexture(coverSnow.canvas);
+snowTexture.wrapS = snowTexture.wrapT = THREE.RepeatWrapping;
 const coverU = {
-  tSky: { value: null }, tTree: { value: null }, tTreeM: { value: null }, tFar: { value: null },
-  tNear: { value: null }, tFg: { value: null }, tFrame: { value: null }, tFrameM: { value: null }, tSnow: { value: null },
-  uView: { value: new THREE.Vector2() }, uTime: { value: 0 }, uNight: { value: 1 }, uShade: { value: 1 },
+  tPlate: { value: null }, tFoil: { value: null }, tVig: { value: null }, tScene: { value: null }, tSnow: { value: snowTexture },
+  uView: { value: new THREE.Vector2() }, uTime: { value: 0 }, uShade: { value: 1 },
 };
 const coverMat = new THREE.ShaderMaterial({
   uniforms: coverU,
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
-    uniform sampler2D tSky, tTree, tTreeM, tFar, tNear, tFg, tFrame, tFrameM, tSnow;
-    uniform vec2 uView; uniform float uTime, uNight, uShade;
+    uniform sampler2D tPlate, tFoil, tVig, tScene, tSnow;
+    uniform vec2 uView; uniform float uTime, uShade;
+    const vec2 PS = vec2(1024.0, 1536.0);   // cover artwork size (px)
+    const vec2 SC = vec2(506.0, 772.0);     // where the picture sits (centre, from top)
+    const vec2 SS = vec2(840.0, 1183.0);    // and how big it is
     vec3 spectrum(float t){ return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
     void main(){
-      vec2 p = vUv, v = uView;
-      // layers, each shifted by its depth: deeper layers follow the eye
-      vec3 c = texture2D(tSky, p - v * 0.10).rgb;
-      vec2 tp = p - v * 0.068;
-      vec4 tr = texture2D(tTree, tp), tm = texture2D(tTreeM, tp);
-      c = mix(c, tr.rgb, tr.a);
-      vec4 fa = texture2D(tFar, p - v * 0.038);  c = mix(c, fa.rgb, fa.a);
-      vec4 ne = texture2D(tNear, p - v * 0.015); c = mix(c, ne.rgb, ne.a);
-      vec4 fg = texture2D(tFg, p + v * 0.006);   c = mix(c, fg.rgb, fg.a);
-      float treeVis = tr.a * (1.0 - fa.a) * (1.0 - ne.a) * (1.0 - fg.a);
-      vec4 fr = texture2D(tFrame, p), fm = texture2D(tFrameM, p);
-      vec4 sn = texture2D(tSnow, p + v * 0.02);
-      c = mix(c, vec3(1.0), sn.a * 0.85);
-      // warm windows and lamps glow at night
-      c += c * uNight * smoothstep(0.7, 0.92, luma(c)) * step(0.25, c.r - c.b) * 0.35 * (1.0 - treeVis);
-      c = mix(c, fr.rgb, fr.a);
-      c *= uShade;
+      vec2 q = vUv, v = uView;
+      vec3 plate = texture2D(tPlate, q).rgb;
+      vec4 fm = texture2D(tFoil, q);
+      float vig = texture2D(tVig, q).r;
 
-      // ---- holographic laser foil ----
-      float phase = p.x * 0.62 + p.y * 0.38 + v.x * 1.9 + v.y * 0.85 + uTime * 0.015;
+      // the picture, seen through the oval like a window: it shifts as the card tilts
+      vec2 px = vec2(q.x * PS.x, (1.0 - q.y) * PS.y);
+      vec2 su = (px - SC) / SS + 0.5;
+      su -= vec2(v.x, -v.y) * 0.028;
+      vec3 sc = texture2D(tScene, vec2(su.x, 1.0 - su.y)).rgb;
+      vec4 sn = texture2D(tSnow, q + v * 0.018);           // snow falls only inside the picture
+      sc = mix(sc, vec3(1.0), sn.a * 0.6);
+      sc = max(mix(vec3(luma(sc)), sc, 1.18), 0.0);                    // keep the picture's colour rich
+
+      // ---- holographic flash-card foil over the picture ----
+      float phase = q.x * 0.62 + q.y * 0.38 + v.x * 1.9 + v.y * 0.85 + uTime * 0.015;
       vec3 spec = spectrum(phase * 2.0);
       float band = pow(max(0.0, 1.0 - abs(fract(phase * 0.8 + 0.15) - 0.5) * 2.0), 3.0);
-      float lines = 0.5 + 0.5 * sin((p.x + p.y * 0.55) * 760.0 + v.x * 40.0 - v.y * 25.0);
-      c = mix(c, c * (0.75 + spec * 0.5), band * 0.45);                  // sheen over everything
-      float foil = max(fm.r * fr.a, tm.r * treeVis);
-      vec3 foilCol = c * (0.55 + spec * 0.6) + spec * (0.15 + 0.25 * lines) * band;
-      c = mix(c, foilCol, foil * (0.2 + 0.8 * band));                 // gold frame + ornaments: rainbow where the light band passes
-      float line = tm.g * treeVis;                                      // contour glow on the tree
-      c += (spec * 0.8 + 0.2) * line * smoothstep(0.15, 0.8, band) * (0.22 + uNight * 0.2);
-      float bulb = tm.b * treeVis;                                      // tree lights twinkle
-      c += vec3(1.0, 0.8, 0.45) * bulb * (0.1 + uNight * 0.35) * (0.5 + 0.5 * sin(uTime * 3.0 + hash(floor(p * 90.0)) * 30.0));
-      // glitter + cross sparkles that catch the light as the card tilts
-      float h = hash(floor(p * vec2(300.0, 420.0)));
+      float lines = 0.5 + 0.5 * sin((q.x + q.y * 0.55) * 760.0 + v.x * 40.0 - v.y * 25.0);
+      sc = mix(sc, sc * (0.6 + spec * 0.75) + spec * 0.06, band * 0.75);   // rainbow light band
+      sc += spec * 0.05 * lines * band;                                // fine laser lines
+      float warm = smoothstep(0.06, 0.3, sc.r - sc.b);
+      float foil = smoothstep(0.5, 0.85, luma(sc)) * warm;              // lights, star, gold ornaments
+      sc = mix(sc, sc * (0.55 + spec * 0.6) + spec * (0.15 + 0.25 * lines) * band, foil * (0.25 + 0.75 * band));
+      float h = hash(floor(q * vec2(300.0, 450.0)));
       float tw = pow(max(0.0, sin(h * 90.0 + v.x * 30.0 + v.y * 24.0 + uTime * 1.5)), 20.0);
-      c += spec * step(0.975, h) * tw * (0.3 + band * 0.9);
-      vec2 cc = fract(p * vec2(22.0, 31.0)) - 0.5; float sd = hash(floor(p * vec2(22.0, 31.0)));
+      sc += spec * step(0.97, h) * tw * (0.45 + band * 1.2);
+      vec2 cc = fract(q * vec2(22.0, 33.0)) - 0.5; float sd = hash(floor(q * vec2(22.0, 33.0)));
       float star = pow(max(0.0, 1.0 - abs(cc.x) * 16.0), 12.0) * pow(max(0.0, 1.0 - abs(cc.y) * 2.2), 5.0)
                  + pow(max(0.0, 1.0 - abs(cc.y) * 16.0), 12.0) * pow(max(0.0, 1.0 - abs(cc.x) * 2.2), 5.0);
-      c += spec * star * step(0.955, sd) * band * 0.9;
-      float glare = pow(max(0.0, 1.0 - length((p - vec2(0.5 + v.x * 0.8, 0.6 + v.y * 0.8)) * vec2(1.0, 0.75))), 4.0);
-      c += glare * 0.1;
-      gl_FragColor = vec4(c, 1.0);
+      sc += spec * star * step(0.95, sd) * (0.25 + band) * 1.1;
+
+      vec3 c = mix(plate, sc, vig);
+      // gold snowflakes / stars / dots flash with rainbow foil; red bows get a soft sheen
+      c = mix(c, c * (0.62 + spec * 0.55) + spec * 0.22 * band, fm.r * (0.35 + 0.65 * band));
+      c = mix(c, c * (0.85 + spec * 0.25), fm.g * band * 0.6);
+      c += spec * band * 0.025 * (1.0 - vig);                          // a faint pearly sheen on the paper
+      float glare = pow(max(0.0, 1.0 - length((q - vec2(0.5 + v.x * 0.8, 0.6 + v.y * 0.8)) * vec2(1.0, 0.7))), 4.0);
+      c += glare * 0.08;
+      gl_FragColor = vec4(c * uShade, 1.0);
     }`,
 });
 
-const insideLeftMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-const insideRightMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-const backCoverMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-
 const card = new THREE.Group();
 scene.add(card);
-const backSheet = makeSheet(insideRightMat, backCoverMat);
+const backSheet = makeSheet(paperMat, paperMat);   // inside right page + back of the card: plain paper
 card.add(backSheet.group);
 const pivot = new THREE.Group();
 pivot.position.set(-W / 2, 0, T + 0.002);
 card.add(pivot);
-const frontSheet = makeSheet(coverMat, insideLeftMat);
+const frontSheet = makeSheet(coverMat, paperMat);  // cover + inside left page
 frontSheet.group.position.x = W / 2;
 pivot.add(frontSheet.group);
 const coverFace = frontSheet.front;
 
-/* ---- tree + decorations stand on the open card, in world space ---- */
+/* ---- tree + decorations stand on the open card ---- */
 const tree = createTree();
 tree.group.position.set(0, T * 1.6, 0);
 tree.group.visible = false;
@@ -235,29 +220,6 @@ tree.group.add(decos.group);
 /* ================================================================== *
  *  DAY / NIGHT
  * ================================================================== */
-const themeCache = {};
-const coverSnow = new ART.CoverSnow();
-const snowTexture = tex(coverSnow.canvas, true);
-coverU.tSnow.value = snowTexture;
-
-function themeAssets(name) {
-  if (themeCache[name]) return themeCache[name];
-  const Th = ART.THEMES[name];
-  const treeArt = ART.paintTree(Th), frame = ART.paintFrame(Th);
-  const bg = ART.mkCanvas(512, 512), g = bg.getContext('2d');
-  const gr = g.createRadialGradient(256, 230, 10, 256, 256, 360);
-  if (Th.night) { gr.addColorStop(0, '#1d2a52'); gr.addColorStop(0.6, '#0b1128'); gr.addColorStop(1, '#03050c'); }
-  else { gr.addColorStop(0, '#f1f5fa'); gr.addColorStop(0.6, '#c3d1e2'); gr.addColorStop(1, '#8ea4c0'); }
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-  return (themeCache[name] = {
-    sky: tex(ART.paintSky(Th)), tree: tex(treeArt.color), treeM: dataTex(treeArt.mask),
-    far: tex(ART.paintFarStreet(Th)), near: tex(ART.paintNearStreet(Th)), fg: tex(ART.paintForeground(Th)),
-    frame: tex(frame.color), frameM: dataTex(frame.mask),
-    left: tex(ART.paintInsideLeft(Th, CONFIG)), right: tex(ART.paintInsideRight(Th, CONFIG)), back: tex(ART.paintBack(Th, CONFIG)),
-    bg: tex(bg),
-  });
-}
-
 const themeBtn = document.getElementById('themeBtn');
 let themeMode = (() => {
   const p = params.get('theme');
@@ -273,22 +235,12 @@ function resolveTheme() {
 function applyTheme(name) {
   if (name === themeName) return;
   themeName = name;
-  const A = themeAssets(name), night = name === 'night';
-  coverU.tSky.value = A.sky; coverU.tTree.value = A.tree; coverU.tTreeM.value = A.treeM;
-  coverU.tFar.value = A.far; coverU.tNear.value = A.near; coverU.tFg.value = A.fg;
-  coverU.tFrame.value = A.frame; coverU.tFrameM.value = A.frameM;
-  coverU.uNight.value = night ? 1 : 0;
-  insideLeftMat.map = A.left; insideRightMat.map = A.right; backCoverMat.map = A.back;
-  insideLeftMat.needsUpdate = insideRightMat.needsUpdate = backCoverMat.needsUpdate = true;
-  scene.background = A.bg;
-  ambient.color.set(night ? 0x8090c0 : 0xffffff); ambient.intensity = night ? 0.9 : 1.6;
-  keyLight.intensity = night ? 2.0 : 1.7;
-  rimLight.intensity = night ? 1.0 : 0.6;
+  const night = name === 'night';
+  auroraU.uNight.value = night ? 1 : 0;
+  ambient.color.set(night ? 0xd6dcf0 : 0xffffff); ambient.intensity = night ? 0.95 : 1.5;
+  keyLight.intensity = night ? 1.3 : 1.6;
   bloom.enabled = night;
-  bloom.strength = 0.8;
-  bloom.threshold = night ? 0.9 : 0.97;
-  renderer.toneMappingExposure = night ? 1.05 : 1.0;
-  snowU.uAlpha.value = night ? 1 : 0.9;
+  bloom.threshold = 0.97; bloom.strength = 0.7; bloom.radius = 0.45;
   tree.setDay(!night);
   document.body.classList.toggle('day', !night);
 }
@@ -331,11 +283,11 @@ function fitDistance(w, h) {
   const vf = THREE.MathUtils.degToRad(camera.fov);
   return Math.max((h / 2) / Math.tan(vf / 2), (w / 2) / (Math.tan(vf / 2) * camera.aspect));
 }
-const closedDist = () => fitDistance(W * 1.25, H * 1.3) + 0.4;
+const closedDist = () => fitDistance(W * 1.25, H * 1.28) + 0.4;
 const frontOpenDist = () => fitDistance(W * 2 + 0.6, H * 1.2) + 0.4;
 const OPEN_DIR = new THREE.Vector3(0, 0.62, 1).normalize();
 const openTarget = new THREE.Vector3(0, 1.75, 0.2);
-const openDist = () => (camera.aspect < 1 ? fitDistance(W * 2 + 0.6, 6.2) * 1.1 : fitDistance(W * 2 + 1.2, 6.4));
+const openDist = () => (camera.aspect < 1 ? fitDistance(W * 2 + 0.6, 6.4) * 1.1 : fitDistance(W * 2 + 1.2, 6.6));
 
 function setClosedControls() {
   controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
@@ -387,7 +339,7 @@ async function openCard() {
   const r0 = card.rotation.clone();
   tween({ dur: 0.9, update: (k) => { card.rotation.x = lerp(r0.x, 0, k); card.rotation.y = lerp(r0.y, 0, k); } });
   await orbitToFront(closedDist(), 0.9);
-  // 1. the cover swings open to the left, like any card
+  // 1. the cover swings open to the left
   flyCamera(new THREE.Vector3(0, 0, frontOpenDist()), new THREE.Vector3(), 1.9);
   await tween({ dur: 1.9, update: (k) => { pivot.rotation.y = -Math.PI * k; card.position.x = (W / 2) * k; } });
   // 2. the open card lies down flat along the x axis
@@ -400,7 +352,6 @@ async function openCard() {
   controls.enabled = true;
   state = 'open';
 }
-
 function startGrowing() {
   tree.group.visible = true;
   tree.uniforms.uFade.value = 1;
@@ -487,8 +438,8 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h; camera.updateProjectionMatrix();
   renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
-  const s = pointScale();
-  tree.uniforms.uScale.value = s; snowU.uScale.value = s;
+  tree.uniforms.uScale.value = pointScale();
+  auroraU.uAspect.value = w / h;
   if (state === 'closed') setClosedControls();
   if (state === 'open') setOpenControls();
 }
@@ -498,7 +449,7 @@ let snowAccum = 0;
 function frame(dt, render = true) {
   const t = clock.elapsedTime;
   runTweens(dt);
-  snowU.uTime.value = t;
+  auroraU.uTime.value = t;
   tree.uniforms.uTime.value = t;
   coverU.uTime.value = t;
 
@@ -508,7 +459,7 @@ function frame(dt, render = true) {
     card.rotation.y = Math.sin(t * 0.55) * 0.3 * swayAmt;
     card.rotation.x = Math.sin(t * 0.4 + 1) * 0.08 * swayAmt;
   }
-  // cover: view angle → holographic shift and parallax
+  // cover: view angle → holographic shift and window parallax
   if (state !== 'open') {
     card.updateMatrixWorld(true);
     coverFace.worldToLocal(camLocal.copy(camera.position));
@@ -516,7 +467,8 @@ function frame(dt, render = true) {
     coverU.uView.value.set(clamp(camLocal.x / z, -0.6, 0.6), clamp(camLocal.y / z, -0.6, 0.6));
     keyDir.copy(keyLight.position).normalize();
     faceNormal.set(0, 0, 1).transformDirection(coverFace.matrixWorld);
-    coverU.uShade.value = 0.84 + 0.22 * Math.max(0, faceNormal.dot(keyDir));
+    const lit = themeName === 'night' ? 0.8 : 0.92;
+    coverU.uShade.value = lit + 0.12 * Math.max(0, faceNormal.dot(keyDir));
     snowAccum += dt;
     if (snowAccum > 1 / 40) { coverSnow.update(snowAccum, t); snowTexture.needsUpdate = true; snowAccum = 0; }
   }
@@ -535,7 +487,7 @@ function frame(dt, render = true) {
       if (p >= 1) {
         const k = clamp((growT - GROW_TIME) / STAR_TIME, 0, 1);
         tree.flare.material.opacity = 0.4 * easeOutCubic(k);
-        treeLight.intensity = (themeName === 'night' ? 3.0 : 1.2) * easeOutCubic(k);
+        treeLight.intensity = (themeName === 'night' ? 2.2 : 0.8) * easeOutCubic(k);
         if (spinStart < 0) spinStart = t;
         if (!starDone && k > 0.35) { starDone = true; decos.popIn(); }
         if (k >= 1) { growing = false; if (state === 'open') showButtons(['replay', 'close']); }
@@ -560,16 +512,19 @@ function frame(dt, render = true) {
 }
 
 /* ------------------------------ boot ------------------------------ */
+const loadTex = (url, color = true) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => {
+  t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = maxAniso;
+  res(t);
+}, undefined, rej));
+
 async function boot() {
-  try {
-    await Promise.race([
-      Promise.all([
-        document.fonts.load('120px "Great Vibes"'), document.fonts.load('italic 40px "Cormorant Garamond"'),
-        document.fonts.load('40px "Permanent Marker"'), document.fonts.load('40px "Caveat"'),
-      ]),
-      new Promise((r) => setTimeout(r, 3500)),
-    ]);
-  } catch (e) { /* system fonts */ }
+  const [plate, foil, vig, pic] = await Promise.all([
+    loadTex('assets/cover-plate.jpg'), loadTex('assets/cover-foil.png', false),
+    loadTex('assets/cover-vignette.png', false), loadTex('assets/cover-scene.jpg'),
+  ]);
+  coverU.tPlate.value = plate; coverU.tFoil.value = foil; coverU.tVig.value = vig; coverU.tScene.value = pic;
+  try { await Promise.race([document.fonts.load('40px "Caveat"'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* system font */ }
   applyTheme(resolveTheme());
   updateThemeButton();
   camera.position.set(0, 0.2, closedDist());

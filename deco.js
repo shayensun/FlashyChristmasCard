@@ -8,7 +8,7 @@
  *      decorations.json you can commit to share them.
  * ================================================================== */
 import * as THREE from 'three';
-import { rng, HAND, MARKER } from './art.js';
+import { rng, HAND } from './art.js';
 import { radiusAt, TREE_H } from './tree.js';
 
 /* ------------------------------ storage --------------------------- */
@@ -45,13 +45,20 @@ async function dbDel(id) {
   });
 }
 
+const HIDDEN_KEY = 'card-hidden-decorations';
+const getHidden = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
+const setHidden = (ids) => { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids)); } catch (e) { /* private mode */ } };
+/** a stable id for a shared item, so hiding it survives reloads */
+const keyOf = (it) => 'repo-' + [it.type, it.to, it.from, (it.text || '').slice(0, 40), (it.src || '').slice(-40)].join('|');
+
 export async function loadDecorations() {
   let repo = [];
   try {
     const r = await fetch('decorations.json', { cache: 'no-store' });
     if (r.ok) {
       const j = await r.json();
-      repo = (Array.isArray(j) ? j : j.items || []).map((it, i) => ({ ...it, id: 'repo-' + i, repo: true }));
+      const hidden = getHidden();
+      repo = (Array.isArray(j) ? j : j.items || []).map((it) => ({ ...it, id: keyOf(it), repo: true })).filter((it) => !hidden.includes(it.id));
     }
   } catch (e) { /* no shared decorations */ }
   const local = (await dbAll()).sort((a, b) => a.created - b.created);
@@ -81,34 +88,39 @@ function stringAndHook(g, w, top) {
   g.beginPath(); g.moveTo(w / 2, 4); g.lineTo(w / 2, top); g.stroke();
   g.fillStyle = '#e8c36a'; g.beginPath(); g.arc(w / 2, 6, 5, 0, Math.PI * 2); g.fill();
 }
+/** a photo becomes a glass bauble: photo inside a sphere, gold cap, highlight */
 function photoTexture(img, caption, seed) {
-  const w = 300, h = 400, c = document.createElement('canvas');
+  const w = 300, h = 340, c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
-  const rand = rng(seed);
-  stringAndHook(g, w, 44);
+  const cx = w / 2, cy = 196, r = 128;
+  stringAndHook(g, w, 52);
+  // cap
+  g.fillStyle = '#c9982e'; g.strokeStyle = '#6b4a12'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(cx - 26, 46, 52, 30, 6); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,240,190,0.8)'; g.lineWidth = 2;
+  for (let x = cx - 18; x <= cx + 18; x += 9) { g.beginPath(); g.moveTo(x, 50); g.lineTo(x, 72); g.stroke(); }
+  // the photo, inside the ball
   g.save();
-  g.translate(w / 2, 44 + 170); g.rotate((rand() - 0.5) * 0.12);
-  // polaroid
-  g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
-  g.fillStyle = '#fbf8f1'; g.fillRect(-130, -160, 260, 320);
-  g.shadowColor = 'transparent';
-  g.strokeStyle = '#1d1820'; g.lineWidth = 3; g.strokeRect(-130, -160, 260, 320);
-  // cover-fit photo
-  const pw = 232, ph = 232;
-  const s = Math.max(pw / img.naturalWidth, ph / img.naturalHeight);
-  const sw = pw / s, sh = ph / s;
-  g.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, -116, -146, pw, ph);
-  g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.5; g.strokeRect(-116, -146, pw, ph);
-  // washi tape
-  g.fillStyle = 'rgba(200,40,50,0.75)'; g.save(); g.rotate(-0.08); g.fillRect(-40, -172, 80, 24); g.restore();
-  if (caption) {
-    g.fillStyle = '#2a2230'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let fs = 36; g.font = `${fs}px ${HAND}`;
-    while (g.measureText(caption).width > 236 && fs > 18) { fs -= 2; g.font = `${fs}px ${HAND}`; }
-    g.fillText(caption, 0, 122);
-  }
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+  const s = Math.max((2 * r) / img.naturalWidth, (2 * r) / img.naturalHeight);
+  const sw = (2 * r) / s, sh = (2 * r) / s;
+  g.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, cx - r, cy - r, 2 * r, 2 * r);
+  // spherical shading
+  let gr = g.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+  gr.addColorStop(0, 'rgba(255,255,255,0.18)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,10,30,0.55)');
+  g.fillStyle = gr; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  // glossy highlight
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath(); g.ellipse(cx - r * 0.42, cy - r * 0.5, r * 0.26, r * 0.13, -0.7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  g.beginPath(); g.arc(cx - r * 0.2, cy - r * 0.66, r * 0.05, 0, Math.PI * 2); g.fill();
   g.restore();
+  // gold rim
+  g.strokeStyle = '#d9a940'; g.lineWidth = 6;
+  g.beginPath(); g.arc(cx, cy, r - 2, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(90,60,10,0.6)'; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(cx, cy, r + 1, 0, Math.PI * 2); g.stroke();
   return c;
 }
 function letterTexture(item, seed) {
@@ -132,7 +144,7 @@ function letterTexture(item, seed) {
   // wax seal
   g.fillStyle = '#b3202b'; g.beginPath(); g.arc(0, 12, 26, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#1d1820'; g.lineWidth = 2.5; g.stroke();
-  g.fillStyle = '#f3c9a0'; g.font = `28px ${MARKER}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#f3c9a0'; g.font = `34px ${HAND}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('♥', 0, 13);
   // "To ..." label
   g.fillStyle = '#2a2230'; g.font = `32px ${HAND}`;
@@ -166,7 +178,7 @@ export function createDecorations() {
       tex.anisotropy = 4;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: true });
       const sprite = new THREE.Sprite(mat);
-      const w = 0.66 * scale;
+      const w = (item.type === 'photo' ? 0.5 : 0.62) * scale;
       const hgt = w * canvas.height / canvas.width;
       sprite.center.set(0.5, 1.0);          // hang from the hook
       sprite.scale.set(0, 0, 1);
@@ -237,15 +249,22 @@ export function initPanel(onChange) {
       <div class="deco-item" data-id="${esc(it.id)}">
         ${it.type === 'photo' ? `<img src="${esc(it.src)}" alt="">` : '<span class="env">✉</span>'}
         <span class="label">${esc(it.type === 'photo' ? (it.caption || 'Photo') : (it.to ? 'To ' + it.to : 'Letter'))}</span>
-        ${it.repo ? '<span class="tag">shared</span>' : `<button class="del" title="Remove" aria-label="Remove">✕</button>`}
+        <button class="del" title="Remove" aria-label="Remove">✕</button>
       </div>`).join('');
   }
-  async function refresh() { items = await loadDecorations(); render(); onChange(items); }
+  const restore = panel.querySelector('#restoreBtn');
+  async function refresh() {
+    items = await loadDecorations(); render(); onChange(items);
+    restore.hidden = !getHidden().length;
+  }
+  restore.addEventListener('click', async () => { setHidden([]); await refresh(); });
 
   list.addEventListener('click', async (e) => {
     const btn = e.target.closest('.del'); if (!btn) return;
     const id = btn.closest('.deco-item').dataset.id;
-    await dbDel(id); await refresh();
+    if (id.startsWith('repo-')) setHidden([...getHidden(), id]);
+    else await dbDel(id);
+    await refresh();
   });
   fileIn.addEventListener('change', async () => {
     const files = [...fileIn.files];

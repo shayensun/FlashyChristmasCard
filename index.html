@@ -4,12 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Merry Christmas ✦ Flashy Christmas Card</title>
-  <meta name="claude:search" content="An interactive 3D holographic Christmas greeting card. The cover is a hand-drawn marker-style snowy shopping street leading to a giant decorated tree, with layered parallax and rainbow foil that shifts as you tilt it. Tap to open the card; it lies flat and a spiral beam of light builds a glowing particle tree from the fold, hung with your own photos and letters. Day and night versions switch automatically." />
+  <meta name="claude:search" content="An interactive 3D Christmas greeting card made of white watercolour paper. The cover holds an oval holographic flash-card picture of a snowy Christmas street with a giant tree, whose rainbow foil and depth shift as you tilt it, framed by bows, holly and gold snowflakes. Tap to open; the card lies flat on an aurora sky and a beam of light grows a sparkling particle tree from the fold, hung with photo baubles and letters. Day and night looks switch automatically." />
   <meta name="description" content="A 3D holographic Christmas card: a snowy street on the cover, and a sparkling particle tree inside, hung with photos and letters." />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes@5/400.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/600.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/permanent-marker@5/400.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/400.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/600.css" />
   <link rel="stylesheet" href="style.css" />
@@ -53,6 +52,7 @@
     </header>
     <section>
       <h3>Add photos</h3>
+      <p class="small">Each photo becomes a bauble on the tree.</p>
       <input id="photoCaption" type="text" maxlength="40" placeholder="Caption (optional)" />
       <label class="btn file-btn">Choose photos<input id="photoInput" type="file" accept="image/*" multiple hidden /></label>
     </section>
@@ -70,6 +70,7 @@
       <h3>On the tree</h3>
       <div class="deco-list"></div>
       <button id="exportBtn" class="btn ghost">Export decorations.json</button>
+      <button id="restoreBtn" class="btn ghost" hidden>Bring back removed letters</button>
       <p class="small">What you add here stays in this browser. To share it with everyone who opens the card, export the file and put it in the repo.</p>
     </section>
   </aside>

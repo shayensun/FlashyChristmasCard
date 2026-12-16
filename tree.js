@@ -65,20 +65,20 @@ export function createTree() {
     const r = shell ? rMax * (0.82 + rand() * 0.18) : rMax * Math.sqrt(rand());
     const a = rand() * Math.PI * 2;
     const pick = rand();
-    if (pick < 0.72) col.setHSL(0.36 + rand() * 0.07, 0.7 + rand() * 0.25, 0.3 + rand() * 0.22);
-    else if (pick < 0.88) col.setRGB(1.0, 0.76 + rand() * 0.12, 0.38 + rand() * 0.15);
+    if (pick < 0.88) col.setHSL(0.33 + rand() * 0.06, 0.8 + rand() * 0.2, 0.22 + rand() * 0.2);   // mostly deep green
+    else if (pick < 0.97) col.setRGB(1.0, 0.76 + rand() * 0.12, 0.38 + rand() * 0.15);
     else col.setRGB(0.85, 0.92, 1.0);
     push(Math.cos(a) * r, h * TREE_H - (shell ? 0.06 * r / TREE_R : 0), Math.sin(a) * r, col,
       0.03 + rand() * 0.024, clamp(h + (rand() - 0.5) * 0.02, 0, 0.995), 0);
   }
   // 1 garland
-  for (let i = 0; i < 1300; i++) {
+  for (let i = 0; i < 900; i++) {
     const t = rand(), h = t * 0.95;
     const a = -t * 4.2 * Math.PI * 2 + 1.3;
     const r = radiusAt(h) * 1.02 + 0.03;
-    col.setRGB(1.0, 0.84 + rand() * 0.1, 0.52 + rand() * 0.2);
+    col.setRGB(0.62, 0.48 + rand() * 0.06, 0.24 + rand() * 0.1);          // softer, dimmer string lights
     push(Math.cos(a) * r + (rand() - 0.5) * 0.04, h * TREE_H + (rand() - 0.5) * 0.04, Math.sin(a) * r + (rand() - 0.5) * 0.04,
-      col, 0.038 + rand() * 0.024, clamp(h + 0.01, 0, 0.995), 1);
+      col, 0.03 + rand() * 0.018, clamp(h + 0.01, 0, 0.995), 1);
   }
   // 2 ornaments
   const ornamentCols = [[1, 0.16, 0.2], [1, 0.72, 0.22], [0.3, 0.55, 1], [1, 0.32, 0.75], [0.9, 0.95, 1]];
@@ -112,11 +112,11 @@ export function createTree() {
     push(Math.cos(a) * r, 0.01 + rand() * 0.02, Math.sin(a) * r, col, 0.024 + rand() * 0.018, (r / 1.4) * 0.05, 4);
   }
   // 5 drifting golden dust
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 300; i++) {
     const h = rand();
     const r = radiusAt(Math.min(h, 0.95)) + 0.2 + rand() * 0.9, a = rand() * Math.PI * 2;
-    col.setRGB(1, 0.8 + rand() * 0.2, 0.5 + rand() * 0.4);
-    push(Math.cos(a) * r, h * TREE_H * 1.1, Math.sin(a) * r, col, 0.02 + rand() * 0.024, clamp(h, 0.02, 0.99), 5);
+    col.setRGB(0.9, 0.66 + rand() * 0.1, 0.3 + rand() * 0.15);
+    push(Math.cos(a) * r, h * TREE_H * 1.1, Math.sin(a) * r, col, 0.016 + rand() * 0.016, clamp(h, 0.02, 0.99), 5);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -151,14 +151,15 @@ export function createTree() {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float tw = 0.72 + 0.28 * sin(uTime * (2.0 + aPhase * 3.0) + aPhase * 40.0);
-        float glint = pow(max(0.0, sin(uTime * (0.6 + aPhase * 1.4) + aPhase * 91.0)), 48.0) * mix(2.2, 0.8, uDay);
+        float glint = pow(max(0.0, sin(uTime * (0.6 + aPhase * 1.4) + aPhase * 91.0)), 48.0) * mix(1.1, 0.8, uDay);
         float flash = since > 0.0 ? exp(-since * 28.0) * 2.4 : 0.0;
         if (isStar) { flash = since > 0.0 ? exp(-since * 12.0) * 1.0 : 0.0; glint *= 0.3; tw = 0.9 + 0.1 * tw; }
         bool orn = aType > 1.5 && aType < 2.5;
+        if (aType > 0.5 && aType < 1.5) glint *= 0.35;
         gl_PointSize = aSize * uScale * (tw + glint * (orn ? 0.4 : 1.0) + flash) / -mv.z * mix(1.0, 0.85, uDay);
         gl_PointSize *= step(0.0, since);
         vec3 base = aColor * (isStar ? 0.6 : 1.0);
-        vColor = mix(base * (1.0 + glint * 0.7), vec3(1.0, 0.96, 0.86), clamp(flash * 0.45, 0.0, 1.0));
+        vColor = mix(base * (1.0 + glint * 0.4), vec3(1.0, 0.96, 0.86), clamp(flash * 0.45, 0.0, 1.0));
         vAlpha = smoothstep(0.0, 0.25, local) * uFade;
       }`,
     fragmentShader: /* glsl */ `
@@ -168,11 +169,12 @@ export function createTree() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         // night: soft additive glow    day: crisp, saturated glitter dots
-        float a = mix(pow(smoothstep(0.5, 0.0, d), 2.4), smoothstep(0.5, 0.3, d), uDay);
+        float a = mix(smoothstep(0.5, 0.18, d), smoothstep(0.5, 0.3, d), uDay);
         vec3 dayCol = pow(vColor, vec3(2.2)) * 1.1;
         float wht = smoothstep(0.45, 0.85, min(min(vColor.r, vColor.g), vColor.b));
         dayCol = mix(dayCol, vec3(0.62, 0.36, 0.06), wht * 0.85);     // whites read as gold glitter by day
-        gl_FragColor = vec4(mix(vColor * 0.55, dayCol, uDay), a * vAlpha);
+        vec3 nightCol = pow(vColor, vec3(1.8)) * 1.15;                  // brighter, still saturated: bloom makes it glow
+        gl_FragColor = vec4(mix(nightCol, dayCol, uDay), a * vAlpha);
       }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -265,8 +267,7 @@ export function createTree() {
 
   function setDay(day) {
     uniforms.uDay.value = day ? 1 : 0;
-    const b = day ? THREE.NormalBlending : THREE.AdditiveBlending;
-    mat.blending = b; mat.needsUpdate = true;
+    mat.blending = THREE.NormalBlending; mat.needsUpdate = true;
   }
 
   return { group, uniforms, beamU, seamU, updateBeam, updateSeam, flare, setDay, starY };
