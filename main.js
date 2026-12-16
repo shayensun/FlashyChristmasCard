@@ -506,9 +506,10 @@ if (VIEWER) {
 }
 let currentLetter = null;    // the letter that has been opened on the tree (null until then)
 let letterShown = 0;          // 0 → 1: it fades onto the page
-setOnOpen((item) => {
+function markOpened(item) {
   if (item.type === 'letter') { if (!currentLetter || currentLetter.id !== item.id) { currentLetter = item; letterShown = 0; } }
-});
+}
+setOnOpen(markOpened);
 initPanel(async (items) => {
   if (currentLetter) {         // keep the page in step if that letter was edited or removed
     currentLetter = items.find((it) => it.id === currentLetter.id) || null;
@@ -531,6 +532,62 @@ async function until(fn) { while (!fn()) await wait(100); }
 
 const videoBtn = document.getElementById('videoBtn');
 const VIDEO_FPS = 30;
+
+/* ---- what an opened letter / photo looks like inside the video ---- */
+function wrapLines(g, text, maxW) {
+  const out = [];
+  for (const para of String(text || '').split(/\n/)) {
+    let line = '';
+    for (const w of para.split(/\s+/)) {
+      const t = line ? line + ' ' + w : w;
+      if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function drawOverlay(g, W, H, item, img, a) {
+  if (a <= 0) return;
+  const e = 1 - Math.pow(1 - a, 3);
+  g.save();
+  g.fillStyle = `rgba(5,7,15,${0.55 * a})`;
+  g.fillRect(0, 0, W, H);
+  g.globalAlpha = a;
+  g.translate(W / 2, H / 2);
+  g.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+  g.rotate((1 - e) * -0.02);
+  g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 40; g.shadowOffsetY = 14;
+  const u = Math.min(W, H) / 720;                       // scale everything to the video size
+  if (item.type === 'letter') {
+    const pw = Math.min(W * 0.8, 560 * u);
+    const fs = 30 * u, lh = 44 * u;
+    g.font = `${fs}px ${ART.HAND}`;
+    const lines = wrapLines(g, item.text, pw - 70 * u).slice(0, 12);
+    const ph = (lines.length + (item.to ? 1.6 : 0) + (item.from ? 1.6 : 0)) * lh + 70 * u;
+    g.fillStyle = '#f8efdc';
+    g.fillRect(-pw / 2, -ph / 2, pw, ph);
+    g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(122,27,34,0.18)'; g.lineWidth = 1.5;
+    for (let y = -ph / 2 + 35 * u + lh; y < ph / 2 - 20 * u; y += lh) { g.beginPath(); g.moveTo(-pw / 2 + 20 * u, y + 8 * u); g.lineTo(pw / 2 - 20 * u, y + 8 * u); g.stroke(); }
+    let y = -ph / 2 + 35 * u + lh;
+    g.textBaseline = 'alphabetic';
+    if (item.to) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.fillText(`Dear ${item.to},`, -pw / 2 + 35 * u, y); y += lh * 1.6; }
+    g.fillStyle = '#2a2230'; g.font = `${fs}px ${ART.HAND}`;
+    for (const ln of lines) { g.fillText(ln, -pw / 2 + 35 * u, y); y += lh; }
+    if (item.from) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.textAlign = 'right'; g.fillText(`— ${item.from}`, pw / 2 - 35 * u, y + lh * 0.3); }
+  } else if (img) {
+    const maxW = W * 0.62, maxH = H * 0.62;
+    const s2 = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+    const iw = img.naturalWidth * s2, ih = img.naturalHeight * s2;
+    const padS = 16 * u, padB = (item.caption ? 64 : 24) * u;
+    g.fillStyle = '#fbf8f1';
+    g.fillRect(-iw / 2 - padS, -ih / 2 - padS, iw + padS * 2, ih + padS + padB);
+    g.shadowColor = 'transparent';
+    g.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+    if (item.caption) { g.fillStyle = '#2a2230'; g.font = `${32 * u}px ${ART.HAND}`; g.textAlign = 'center'; g.fillText(item.caption, 0, ih / 2 + 44 * u); }
+  }
+  g.restore();
+}
 
 /** Smooth export: render every frame at a fixed 1/30 s step and encode it to MP4 (WebCodecs).
  *  It doesn't matter how fast the computer renders, so the video never stutters. */
@@ -565,17 +622,24 @@ async function renderVideoMP4(progress) {
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
   tree.uniforms.uScale.value = pointScale(); auroraU.uAspect.value = vw / vh;
   const dt = 1 / VIDEO_FPS;
+  const comp = document.createElement('canvas'); comp.width = vw; comp.height = vh;
+  const cg = comp.getContext('2d');
+  let overlay = null;                                   // { item, img, a } while a letter or photo is open
+  const its = getItems();
+  const expectedSec = 20 + its.filter((i) => i.type === 'letter').slice(0, 3).length * 6 + its.filter((i) => i.type === 'photo').slice(0, 5).length * 3.8;
   let n = 0;
   const shoot = async () => {
     clock.elapsedTime += dt;
     frame(dt);
-    const vf = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
+    cg.drawImage(canvas, 0, 0, vw, vh);
+    if (overlay) drawOverlay(cg, vw, vh, overlay.item, overlay.img, overlay.a);
+    const vf = new VideoFrame(comp, { timestamp: Math.round((n * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
     venc.encode(vf, { keyFrame: n % 60 === 0 });
     vf.close();
     n++;
     if (encErr) throw encErr;
     while (venc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
-    if (n % 3 === 0) { progress(Math.min(0.97, n / (VIDEO_FPS * 20))); await new Promise((r) => setTimeout(r, 0)); }
+    if (n % 3 === 0) { progress(Math.min(0.97, n / (VIDEO_FPS * expectedSec))); await new Promise((r) => setTimeout(r, 0)); }
     else await Promise.resolve();
   };
   try {
@@ -584,6 +648,32 @@ async function renderVideoMP4(progress) {
     const openAt = n / VIDEO_FPS;
     openCard();
     while (!(state === 'open' && !growing) && n < VIDEO_FPS * 40) await shoot();
+    // open what hangs on the tree: the letters first, then the photos
+    const hung = getItems();
+    const letters = hung.filter((it) => it.type === 'letter').slice(0, 3);
+    const photos = hung.filter((it) => it.type === 'photo').slice(0, 5);
+    const show = async (item, img, hold) => {
+      const fIn = Math.round(VIDEO_FPS * 0.5), fHold = Math.round(VIDEO_FPS * hold);
+      overlay = { item, img, a: 0 };
+      for (let i = 1; i <= fIn; i++) { overlay.a = i / fIn; await shoot(); }
+      for (let i = 0; i < fHold; i++) await shoot();
+      for (let i = fIn; i >= 1; i--) { overlay.a = (i - 1) / fIn; await shoot(); }
+      overlay = null;
+    };
+    if (letters.length || photos.length) {
+      for (let i = 0; i < VIDEO_FPS * 1.2; i++) await shoot();
+      for (const l of letters) {
+        await show(l, null, Math.min(6, 2.5 + String(l.text || '').length / 60));
+        markOpened(l);                                   // once read, it appears on the card too
+        for (let i = 0; i < VIDEO_FPS * 1.6; i++) await shoot();
+      }
+      for (const ph of photos) {
+        let img = null;
+        try { img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = ph.src; }); } catch (e) { continue; }
+        await show(ph, img, 2.4);
+        for (let i = 0; i < VIDEO_FPS * 0.4; i++) await shoot();
+      }
+    }
     for (let i = 0; i < VIDEO_FPS * 2.5; i++) await shoot();          // admire the tree
     await venc.flush();
     if (audioOk) {

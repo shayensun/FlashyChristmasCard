@@ -265,12 +265,9 @@ export function initPanel(onChange) {
         <button class="del" title="Remove" aria-label="Remove">✕</button>
       </div>`).join('');
   }
-  const restore = panel.querySelector('#restoreBtn');
   async function refresh() {
     items = await loadDecorations(); currentItems = items; render(); onChange(items);
-    restore.hidden = !getHidden().length;
   }
-  restore.addEventListener('click', async () => { setHidden([]); await refresh(); });
 
   let editing = null;
   const submitBtn = form.querySelector('button[type=submit]');
