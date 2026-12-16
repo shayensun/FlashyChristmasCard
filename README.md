@@ -71,3 +71,7 @@ The card is also live at **https://flashychristmascard.vercel.app/**. Vercel is 
 | `music.js` | Music-box *Jingle Bells* |
 | `sparkler.js` | Sparkler pointer |
 | `decorations.json` | Photos/letters everyone sees |
+
+## Card hub
+
+`hub/` is a small separate site that gathers three Christmas cards in one place (this card, Holiday Card Workshop, and the Tree of Starlight). It is deployed on Vercel as its own project with **Root Directory = `hub`**: **https://christmas-card-hub.vercel.app/**
