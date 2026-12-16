@@ -54,6 +54,10 @@ python3 -m http.server 8000
 
 Settings → Pages → *Deploy from a branch* → `main` / `(root)` → Save. The card will be at `https://shayensun.github.io/FlashyChristmasCard/`.
 
+## On Vercel
+
+The card is also live at **https://flashychristmascard.vercel.app/**. Vercel is connected to this repo, so every push to `main` redeploys it automatically. Share links made there point to the Vercel address.
+
 ## Files
 
 | File | What's inside |

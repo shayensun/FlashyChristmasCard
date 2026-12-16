@@ -487,12 +487,18 @@ ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
 ui.sound.addEventListener('click', () => music.toggle());
 ui.makeOwn.addEventListener('click', () => {
-  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_BASE;
+  const base = SITE_BASE;
   window.open(base, '_blank') || (location.href = base);
 });
 
 // a share link carries its photos and letters after #card=
-const SHARE_BASE = 'https://shayensun.github.io/FlashyChristmasCard/';
+const SHARE_BASE = 'https://flashychristmascard.vercel.app/';
+// on the real site (Vercel, GitHub Pages, a custom domain) links point to wherever the card is open;
+// inside a preview frame or on localhost they point to the Vercel site
+const ON_REAL_SITE = (() => {
+  try { return window.top === window.self && location.protocol === 'https:' && !/localhost|127\.0\.0\.1/.test(location.hostname); } catch (e) { return false; }
+})();
+const SITE_BASE = ON_REAL_SITE ? location.origin + location.pathname : SHARE_BASE;
 const VIEWER = location.hash.startsWith('#card=');      // opened from a share link: just the card, no editing buttons
 if (VIEWER) {
   document.body.classList.add('viewer');
@@ -663,7 +669,7 @@ videoBtn.addEventListener('click', async () => {
 
 document.getElementById('shareBtn').addEventListener('click', async () => {
   let link = SHARE_BASE;
-  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_BASE;
+  const base = SITE_BASE;
   try {
     const items = getItems();
     link = `${base}#card=${await encodeShare(items)}`;
