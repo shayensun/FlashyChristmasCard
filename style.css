@@ -224,3 +224,8 @@ body.day .deco-item { background: rgba(122, 27, 34, 0.06); }
   .pill { padding: 0 12px; font-size: 15px; }
   .btn { font-size: 15px; padding: 9px 18px; }
 }
+
+/* ---------- sparkler pointer ---------- */
+#sparkler { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+body.sparkler-cursor, body.sparkler-cursor * { cursor: none !important; }
+body.sparkler-cursor #decoPanel input, body.sparkler-cursor #decoPanel textarea { cursor: text !important; }

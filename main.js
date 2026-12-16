@@ -8,6 +8,7 @@ import * as ART from './art.js';
 import { createTree } from './tree.js';
 import { createDecorations, initPanel, showViewer } from './deco.js';
 import { createMusic } from './music.js';
+import { initSparkler } from './sparkler.js';
 
 const params = new URLSearchParams(location.search);
 const DAY_START = 7, DAY_END = 17;   // daytime look between 7:00 and 17:00 (viewer's local time)
@@ -52,13 +53,16 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.in
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-/* ------------------------------ aurora background ----------------- */
-const auroraU = { uTime: { value: 0 }, uNight: { value: 1 }, uAspect: { value: 1 } };
+/* ------------------------------ page background -----------------
+ * night: aurora across the top third, stars in the middle, snowy ground below
+ * day:   cream paper with bows and holly (kept at the corners on any screen shape)
+ */
+const auroraU = { uTime: { value: 0 }, uNight: { value: 1 }, uAspect: { value: 1 }, tDay: { value: null }, uImgAspect: { value: 0.75 } };
 const aurora = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: auroraU, depthWrite: false, depthTest: false,
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }`,
   fragmentShader: /* glsl */ `
-    varying vec2 vUv; uniform float uTime, uNight, uAspect;
+    varying vec2 vUv; uniform float uTime, uNight, uAspect, uImgAspect; uniform sampler2D tDay;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -67,25 +71,41 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMat
       vec2 p = vUv;
       float x = (p.x - 0.5) * uAspect;
       float t = uTime * 0.05;
-      vec3 skyN = mix(vec3(0.004, 0.008, 0.03), vec3(0.01, 0.03, 0.08), p.y);
-      vec3 skyD = mix(vec3(0.62, 0.72, 0.86), vec3(0.3, 0.46, 0.72), p.y);
+      // ---- night ----
+      vec3 sky = mix(vec3(0.02, 0.035, 0.09), vec3(0.003, 0.006, 0.025), smoothstep(0.33, 1.0, p.y));
       vec3 aur = vec3(0.0);
       for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        float y0 = 0.42 + 0.13 * fi + 0.07 * sin(x * 1.4 + t * 3.0 + fi * 2.1) + 0.09 * (fbm(vec2(x * 1.6 + fi * 7.0 + t, t * 0.7)) - 0.5);
+        float y0 = 0.69 + 0.05 * fi + 0.035 * sin(x * 1.5 + t * 3.0 + fi * 2.1) + 0.06 * (fbm(vec2(x * 1.6 + fi * 7.0 + t, t * 0.7)) - 0.5);
         float d = p.y - y0;
-        float curtain = smoothstep(-0.015, 0.012, d) * exp(-max(d, 0.0) * (4.0 + fi * 1.5));
+        float curtain = smoothstep(-0.012, 0.012, d) * exp(-max(d, 0.0) * (5.0 + fi * 2.0));
         float rays = 0.35 + 0.65 * fbm(vec2(x * 16.0 + fi * 3.0 + t * 2.0, t * 1.5));
-        vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.55, 0.3, 1.0), clamp(d * 2.6 + fi * 0.25, 0.0, 1.0));
-        col = mix(col, vec3(0.2, 0.75, 1.0), 0.3 * sin(x * 0.8 + fi + t * 2.0) * 0.5 + 0.15);
+        vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.6, 0.3, 1.0), clamp(d * 4.0 + fi * 0.2, 0.0, 1.0));
         aur += col * curtain * rays * (0.6 - 0.14 * fi);
       }
-      float stars = step(0.997, hash(floor(p * vec2(uAspect * 700.0, 700.0)))) * (0.5 + 0.5 * sin(uTime * 2.0 + hash(floor(p * 300.0)) * 40.0));
-      vec3 night = skyN + aur * 0.75 + vec3(stars) * 0.6 * (1.0 - smoothstep(0.3, 0.7, length(aur)));
-      vec3 day = skyD + aur * 0.28;
-      vec3 c = mix(day, night, uNight);
-      c *= 1.0 - 0.25 * length((p - 0.5) * vec2(1.0, 0.8));
-      gl_FragColor = vec4(c, 1.0);
+      float st = step(0.9965, hash(floor(p * vec2(uAspect * 650.0, 650.0))));
+      float tw = 0.55 + 0.45 * sin(uTime * 2.0 + hash(floor(p * 260.0)) * 40.0);
+      float big = step(0.9993, hash(floor(p * vec2(uAspect * 180.0, 180.0)) + 7.0));
+      vec3 stars = vec3(1.0, 0.96, 0.9) * (st * tw * 0.8 + big * 0.9);
+      // ground: snowy hills along the bottom third, with little pines on the horizon
+      float hz = 0.33 + 0.02 * sin(x * 2.1 + 1.0) + 0.012 * sin(x * 5.3 + 2.0);
+      float cell = floor(x * 7.0), lx = fract(x * 7.0) - 0.5;
+      float hasTree = step(0.45, hash(vec2(cell, 3.0)));
+      float th = (0.025 + 0.04 * hash(vec2(cell, 9.0))) * hasTree;
+      float treeTop = hz + th * (1.0 - abs(lx) / 0.22);
+      float onTree = step(abs(lx), 0.22) * step(p.y, treeTop) * hasTree;
+      vec3 ground = mix(vec3(0.03, 0.045, 0.09), vec3(0.09, 0.12, 0.2), smoothstep(0.0, hz, p.y));
+      ground += vec3(0.05, 0.16, 0.12) * smoothstep(hz - 0.12, hz, p.y) * 0.6;      // aurora light on the snow
+      ground += vec3(1.0) * step(0.997, hash(floor(p * vec2(uAspect * 500.0, 500.0)))) * (0.3 + 0.3 * sin(uTime * 3.0 + p.x * 90.0));
+      vec3 night = sky + aur * 0.8 + stars * (1.0 - smoothstep(0.25, 0.6, length(aur)));
+      night = mix(night, vec3(0.01, 0.02, 0.035), onTree * step(hz, p.y));
+      night = p.y < hz ? ground : night;
+      night *= 1.0 - 0.2 * length((p - 0.5) * vec2(1.0, 0.7));
+      // ---- day: the paper image, fitted to the height, corners kept ----
+      float dw = uImgAspect / uAspect;
+      float ix = p.x < 0.5 ? min(p.x / dw, 0.5) : max(1.0 - (1.0 - p.x) / dw, 0.5);
+      vec3 day = texture2D(tDay, vec2(ix, p.y)).rgb;
+      gl_FragColor = vec4(mix(day, night, uNight), 1.0);
     }`,
 }));
 aurora.frustumCulled = false;
@@ -137,7 +157,8 @@ const coverSnow = new ART.CoverSnow(512, 768);
 const snowTexture = new THREE.CanvasTexture(coverSnow.canvas);
 snowTexture.wrapS = snowTexture.wrapT = THREE.RepeatWrapping;
 const coverU = {
-  tPlate: { value: null }, tFoil: { value: null }, tVig: { value: null }, tScene: { value: null }, tSnow: { value: snowTexture },
+  tPlate: { value: null }, tFoil: { value: null }, tVig: { value: null }, tSnow: { value: snowTexture },
+  tBg: { value: null }, tMid: { value: null }, tTreeL: { value: null }, tContour: { value: null },
   uView: { value: new THREE.Vector2() }, uTime: { value: 0 }, uShade: { value: 1 },
 };
 const coverMat = new THREE.ShaderMaterial({
@@ -145,7 +166,7 @@ const coverMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
-    uniform sampler2D tPlate, tFoil, tVig, tScene, tSnow;
+    uniform sampler2D tPlate, tFoil, tVig, tSnow, tBg, tMid, tTreeL, tContour;
     uniform vec2 uView; uniform float uTime, uShade;
     const vec2 PS = vec2(1024.0, 1536.0);   // cover artwork size (px)
     const vec2 SC = vec2(506.0, 772.0);     // where the picture sits (centre, from top)
@@ -159,11 +180,20 @@ const coverMat = new THREE.ShaderMaterial({
       vec4 fm = texture2D(tFoil, q);
       float vig = texture2D(tVig, q).r;
 
-      // the picture, seen through the oval like a window: it shifts as the card tilts
+      // the picture in three layers, each at its own depth:
+      //   background (sky + far street)  →  shops on both sides  →  the tree (subject, pops forward)
       vec2 px = vec2(q.x * PS.x, (1.0 - q.y) * PS.y);
       vec2 su = (px - SC) / SS + 0.5;
-      su -= vec2(v.x, -v.y) * 0.028;
-      vec3 sc = texture2D(tScene, vec2(su.x, 1.0 - su.y)).rgb;
+      vec2 vv = vec2(v.x, -v.y);
+      vec2 uB = su - vv * 0.055, uM = su - vv * 0.022, uT = su + vv * 0.016;
+      vec3 sc = texture2D(tBg, vec2(uB.x, 1.0 - uB.y)).rgb;
+      vec4 mid = texture2D(tMid, vec2(uM.x, 1.0 - uM.y));
+      sc = mix(sc, mid.rgb, mid.a);
+      float shadow = texture2D(tTreeL, vec2(uT.x - 0.012, 1.0 - uT.y - 0.01), 3.0).a;   // the tree casts a soft shadow
+      sc *= 1.0 - 0.3 * shadow;
+      vec4 tr = texture2D(tTreeL, vec2(uT.x, 1.0 - uT.y));
+      sc = mix(sc, tr.rgb, tr.a);
+      float contour = texture2D(tContour, vec2(uT.x, 1.0 - uT.y)).r * tr.a;
       vec4 sn = texture2D(tSnow, q + v * 0.018);           // snow falls only inside the picture
       sc = mix(sc, vec3(1.0), sn.a * 0.6);
       sc = max(mix(vec3(luma(sc)), sc, 1.18), 0.0);                    // keep the picture's colour rich
@@ -178,6 +208,7 @@ const coverMat = new THREE.ShaderMaterial({
       float warm = smoothstep(0.06, 0.3, sc.r - sc.b);
       float foil = smoothstep(0.5, 0.85, luma(sc)) * warm;              // lights, star, gold ornaments
       sc = mix(sc, sc * (0.55 + spec * 0.6) + spec * (0.15 + 0.25 * lines) * band, foil * (0.25 + 0.75 * band));
+      sc += (spec * 0.9 + 0.15) * contour * smoothstep(0.08, 0.7, band) * 0.75;   // the tree's outline lights up in the band
       float h = hash(floor(q * vec2(300.0, 450.0)));
       float tw = pow(max(0.0, sin(h * 90.0 + v.x * 30.0 + v.y * 24.0 + uTime * 1.5)), 20.0);
       sc += spec * step(0.97, h) * tw * (0.45 + band * 1.2);
@@ -197,9 +228,55 @@ const coverMat = new THREE.ShaderMaterial({
     }`,
 });
 
+/* ---- inside right page: plain paper, or the letter written on it ---- */
+const pageCanvas = ART.mkCanvas(1024, 1536);
+const pageTex = new THREE.CanvasTexture(pageCanvas);
+pageTex.colorSpace = THREE.SRGBColorSpace; pageTex.anisotropy = maxAniso;
+const insideRightMat = new THREE.MeshStandardMaterial({ map: pageTex, bumpMap: paperBump, bumpScale: 0.45, roughness: 0.95 });
+function drawLetterPage(letter) {
+  const g = pageCanvas.getContext('2d');
+  g.drawImage(paper.color, 0, 0);
+  if (letter) {
+    const x0 = 300, x1 = 940, maxY = 1400;
+    g.textBaseline = 'alphabetic';
+    let fs = 78, lines;
+    const wrap = () => {
+      g.font = `${fs}px ${ART.HAND}`;
+      const out = [];
+      for (const para of String(letter.text || '').split(/\n/)) {
+        let line = '';
+        for (const w of para.split(/\s+/)) {
+          const test = line ? line + ' ' + w : w;
+          if (g.measureText(test).width > x1 - x0 && line) { out.push(line); line = w; } else line = test;
+        }
+        out.push(line);
+      }
+      return out;
+    };
+    lines = wrap();
+    while (240 + (lines.length + 2) * fs * 1.3 > maxY && fs > 30) { fs -= 4; lines = wrap(); }
+    g.fillStyle = '#9a2430';
+    g.font = `600 ${Math.round(fs * 1.25)}px ${ART.HAND}`;
+    let y = 250;
+    if (letter.to) { g.fillText(`Dear ${letter.to},`, x0, y); y += fs * 1.6; }
+    g.fillStyle = '#3b2b2e';
+    g.font = `${fs}px ${ART.HAND}`;
+    for (const ln of lines) { g.fillText(ln, x0, y); y += fs * 1.3; }
+    if (letter.from) {
+      g.fillStyle = '#9a2430';
+      g.font = `600 ${Math.round(fs * 1.15)}px ${ART.HAND}`;
+      g.textAlign = 'right';
+      g.fillText(`— ${letter.from}`, x1, Math.min(maxY, y + fs * 0.6));
+      g.textAlign = 'left';
+    }
+  }
+  pageTex.needsUpdate = true;
+}
+drawLetterPage(null);
+
 const card = new THREE.Group();
 scene.add(card);
-const backSheet = makeSheet(paperMat, paperMat);   // inside right page + back of the card: plain paper
+const backSheet = makeSheet(insideRightMat, paperMat);   // inside right page (letter) + back of the card
 card.add(backSheet.group);
 const pivot = new THREE.Group();
 pivot.position.set(-W / 2, 0, T + 0.002);
@@ -237,8 +314,10 @@ function applyTheme(name) {
   themeName = name;
   const night = name === 'night';
   auroraU.uNight.value = night ? 1 : 0;
-  ambient.color.set(night ? 0xd6dcf0 : 0xffffff); ambient.intensity = night ? 0.95 : 1.5;
-  keyLight.intensity = night ? 1.3 : 1.6;
+  ambient.color.set(night ? 0xc8d0f0 : 0xffffff); ambient.intensity = night ? 0.5 : 2.3;
+  keyLight.intensity = night ? 0.75 : 1.6;
+  // by day the colours should stay true to the paper background, so no filmic tone mapping
+  renderer.toneMapping = night ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
   bloom.enabled = night;
   bloom.threshold = 0.97; bloom.strength = 0.7; bloom.radius = 0.45;
   tree.setDay(!night);
@@ -276,7 +355,7 @@ function runTweens(dt) {
 
 let state = 'closed';
 let growing = false, growT = 0, spinStart = -1, starDone = false;
-const SEAM_TIME = 1.0, GROW_TIME = 7.2, STAR_TIME = 1.4;
+const SWEEP_TIME = 1.4, GROW_TIME = 7.2, STAR_TIME = 1.4;
 let idleTime = 0, swayAmt = 1;
 
 function fitDistance(w, h) {
@@ -346,7 +425,7 @@ async function openCard() {
   const openPos = openTarget.clone().addScaledVector(OPEN_DIR, openDist());
   flyCamera(openPos, openTarget, 1.7);
   await tween({ dur: 1.7, update: (k) => { card.rotation.x = -Math.PI / 2 * k; } });
-  // 3. light runs along the fold, then the tree rises up the y axis
+  // 3. a beam of light sweeps in from the left, reaches the fold, and the tree rises up the y axis
   startGrowing();
   setOpenControls();
   controls.enabled = true;
@@ -361,7 +440,7 @@ function startGrowing() {
   tree.beamU.uFade.value = 0;
   decos.hide();
   spinStart = -1; starDone = false;
-  growT = -SEAM_TIME;
+  growT = -SWEEP_TIME;
   growing = true;
   showButtons([]);
 }
@@ -417,7 +496,10 @@ ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
 ui.sound.addEventListener('click', () => music.toggle());
 
+let currentLetter = null;
 initPanel(async (items) => {
+  currentLetter = items.find((it) => it.type === 'letter') || null;
+  drawLetterPage(currentLetter);   // the letter is also written inside the card
   await decos.build(items);
   if (starDone) decos.popIn();
 });
@@ -467,7 +549,7 @@ function frame(dt, render = true) {
     coverU.uView.value.set(clamp(camLocal.x / z, -0.6, 0.6), clamp(camLocal.y / z, -0.6, 0.6));
     keyDir.copy(keyLight.position).normalize();
     faceNormal.set(0, 0, 1).transformDirection(coverFace.matrixWorld);
-    const lit = themeName === 'night' ? 0.8 : 0.92;
+    const lit = themeName === 'night' ? 0.82 : 0.86;
     coverU.uShade.value = lit + 0.12 * Math.max(0, faceNormal.dot(keyDir));
     snowAccum += dt;
     if (snowAccum > 1 / 40) { coverSnow.update(snowAccum, t); snowTexture.needsUpdate = true; snowAccum = 0; }
@@ -476,14 +558,16 @@ function frame(dt, render = true) {
   if (growing) {
     growT += dt;
     if (growT < 0) {
-      tree.updateSeam(1 + growT / SEAM_TIME, 1);
+      // a single beam sweeps in from the left edge of the page to the fold
+      const k = 1 + growT / SWEEP_TIME;
+      tree.updateSweep(easeInOutSine(k));
+      tree.beamU.uFade.value = Math.min(1, k / 0.1);
     } else {
-      tree.updateSeam(1, Math.max(0, 1 - growT / 0.8));
       const p = growT / GROW_TIME;
       const prog = p < 1 ? lerp(-0.02, 1.0, easeInOutSine(p)) : 1.0 + (growT - GROW_TIME) / STAR_TIME * 0.25;
       tree.uniforms.uProgress.value = prog;
       tree.updateBeam(clamp(prog, 0, 1));
-      tree.beamU.uFade.value = p < 0.03 ? p / 0.03 : p < 1 ? 1 : Math.max(0, 1 - (growT - GROW_TIME) * 2.5);
+      tree.beamU.uFade.value = p < 1 ? 1 : Math.max(0, 1 - (growT - GROW_TIME) * 2.5);
       if (p >= 1) {
         const k = clamp((growT - GROW_TIME) / STAR_TIME, 0, 1);
         tree.flare.material.opacity = 0.4 * easeOutCubic(k);
@@ -519,12 +603,17 @@ const loadTex = (url, color = true) => new Promise((res, rej) => new THREE.Textu
 }, undefined, rej));
 
 async function boot() {
-  const [plate, foil, vig, pic] = await Promise.all([
-    loadTex('assets/cover-plate.jpg'), loadTex('assets/cover-foil.png', false),
-    loadTex('assets/cover-vignette.png', false), loadTex('assets/cover-scene.jpg'),
+  initSparkler();
+  const [plate, foil, vig, bgL, midL, treeL, contour, dayBg] = await Promise.all([
+    loadTex('assets/cover-plate.jpg'), loadTex('assets/cover-foil.png', false), loadTex('assets/cover-vignette.png', false),
+    loadTex('assets/scene-bg.jpg'), loadTex('assets/scene-mid.webp'), loadTex('assets/scene-tree.webp'),
+    loadTex('assets/scene-contour.png', false), loadTex('assets/bg-day.jpg'),
   ]);
-  coverU.tPlate.value = plate; coverU.tFoil.value = foil; coverU.tVig.value = vig; coverU.tScene.value = pic;
-  try { await Promise.race([document.fonts.load('40px "Caveat"'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* system font */ }
+  coverU.tPlate.value = plate; coverU.tFoil.value = foil; coverU.tVig.value = vig;
+  coverU.tBg.value = bgL; coverU.tMid.value = midL; coverU.tTreeL.value = treeL; coverU.tContour.value = contour;
+  auroraU.tDay.value = dayBg; auroraU.uImgAspect.value = dayBg.image.width / dayBg.image.height;
+  try { await Promise.race([Promise.all([document.fonts.load('40px "Caveat"'), document.fonts.load('600 40px "Caveat"')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* system font */ }
+  drawLetterPage(currentLetter);        // again, now that the handwriting font is ready
   applyTheme(resolveTheme());
   updateThemeButton();
   camera.position.set(0, 0.2, closedDist());

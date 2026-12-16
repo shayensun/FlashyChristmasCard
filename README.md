@@ -2,30 +2,34 @@
 
 A 3D holographic Christmas card that runs in the browser.
 
-**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes and stars. As you tilt the card, a rainbow light band sweeps across the picture, glitter and star sparkles catch the light, the gold decorations flash like foil, and the picture shifts behind the oval like a little window. Snow falls inside the picture. *(The holo approach is inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
+**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes. The picture is split into three layers: the street in the background, the shops on both sides in the middle, and the tree in front as the subject. When you tilt the card, each layer moves at its own depth. A rainbow light band sweeps across, the tree's outline lights up as the band passes, glitter and star sparkles catch the light, and the gold decorations flash like foil. Snow falls inside the picture. *(Layered holo idea inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
 
-**Opening it:** tap the card. It opens like an ordinary card, plain watercolour paper inside with no writing, then lies down flat. Light runs along the fold, and a beam spirals up from it, drawing a **sparkling particle tree**.
+**Opening it:** tap the card. It opens like an ordinary card and lies down flat. A beam of light sweeps in from the left edge of the page to the fold, then spirals up and draws the tree.
 
-**Photos & letters:** your photos become baubles on the tree, and letters hang as envelopes. Tap one to see the photo large or read the letter. A sample letter is there by default; you can remove it.
+**Two trees:** by day, green glitter with coloured baubles and a gold star. By night, dense red, green, white and gold sparkles with a glowing snowflake star and a ring of light.
 
-**Background:** an aurora sky.
+**Photos & letters:** photos become baubles on the tree. A letter hangs on the tree as an envelope and is also written inside the card. A sample letter is there by default; you can remove it.
 
-**Day & night:** switches by the viewer's local time (day 7:00 to 17:00). The ☾/☀ button switches between Auto, Day and Night. Add `?theme=day` or `?theme=night` to the link to force one.
+**Background:** at night, an aurora across the top third, stars in the middle and snowy ground below. By day, cream paper with bows and holly.
+
+**Pointer:** your mouse becomes a sparkler.
+
+**Day & night:** switches by the viewer's local time (day 7:00 to 17:00). The ☾/☀ button switches between Auto, Day and Night. `?theme=day` or `?theme=night` forces one.
 
 Built with [three.js](https://threejs.org/), with no build step.
 
-## Change the cover picture
-
-The cover is assembled from four files in `assets/`:
+## Cover files (`assets/`)
 
 | File | What it is |
 |------|-----------|
-| `cover-scene.jpg` | The picture inside the oval (the holo flash card) |
-| `cover-plate.jpg` | The watercolour paper with the bows, holly and snowflakes |
-| `cover-vignette.png` | The soft watercolour oval (white = picture shows) |
-| `cover-foil.png` | Which parts flash as foil (red channel = gold foil, green = red bows) |
-
-To use another picture, replace `cover-scene.jpg` with any portrait image (about 3:4).
+| `scene-bg.jpg` | Picture layer 1: sky and far street (areas hidden behind the shops and tree are repainted) |
+| `scene-mid.webp` | Picture layer 2: the shops on both sides, plus the basket and lanterns |
+| `scene-tree.webp` | Picture layer 3: the tree |
+| `scene-contour.png` | Lines on the tree that light up in the holo band |
+| `cover-plate.jpg` | Watercolour paper with bows, holly and snowflakes |
+| `cover-vignette.png` | The soft oval the picture shows through |
+| `cover-foil.png` | Which decorations flash as foil (red = gold foil, green = red bows) |
+| `bg-day.jpg` | Daytime page background |
 
 ## Hang photos and letters on the tree
 
@@ -71,4 +75,5 @@ Settings → Pages → *Deploy from a branch* → `main` / `(root)` → Save. Th
 | `tree.js` | Particle tree, light beam, light along the fold |
 | `deco.js` | Photos & letters: storage, panel, baubles and envelopes, viewer |
 | `music.js` | Music-box *Jingle Bells* |
+| `sparkler.js` | Sparkler pointer |
 | `decorations.json` | Photos/letters everyone sees |
