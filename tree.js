@@ -180,7 +180,8 @@ export function createTree() {
   geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(PH, 1));
   geo.setAttribute('aType', new THREE.Float32BufferAttribute(TY, 1));
 
-  const mat = new THREE.ShaderMaterial({
+  const makeMat = (glow) => new THREE.ShaderMaterial({
+    defines: glow ? { GLOW: '' } : {},
     uniforms, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
     vertexShader: /* glsl */ `
       uniform float uProgress, uTime, uSpin, uFade, uScale, uDay;
@@ -218,8 +219,14 @@ export function createTree() {
         // night sparkles are drawn as little crosses, so they need a bigger sprite
         float nightSize = (is(0.0) || is(1.0) || is(5.0)) ? 1.9 : 1.0;
         gl_PointSize = aSize * uScale * (tw + glint * (orn ? 0.4 : 1.0) + flash) / -mv.z * mix(nightSize, 0.85, uDay);
+        #ifdef GLOW
+          // daytime halo around the string lights and the star
+          show *= uDay * ((is(1.0) || is(3.0)) ? 1.0 : 0.0);
+          gl_PointSize *= is(3.0) ? 3.2 : 4.0;
+          gl_PointSize *= 0.8 + 0.4 * sin(uTime * 2.5 + aPhase * 30.0);
+        #endif
         gl_PointSize *= step(0.0, since) * show;
-        vec3 base = mix(aColorN, aColor, uDay) * (is(3.0) ? 0.6 : 1.0);
+        vec3 base = mix(aColorN, aColor, uDay) * (is(3.0) ? 0.6 : 1.0) * ((is(6.0) || is(7.0)) ? 0.8 : 1.0);
         vColor = mix(base * (1.0 + glint * 0.4), vec3(1.0, 0.96, 0.86), clamp(flash * 0.45, 0.0, 1.0));
         vAlpha = smoothstep(0.0, 0.25, local) * uFade;
         vSpark = night * ((is(0.0) || is(1.0) || is(5.0) || is(6.0)) ? 1.0 : 0.0);
@@ -243,10 +250,18 @@ export function createTree() {
         vec3 dayCol = pow(vColor, vec3(2.2)) * 1.1;
         float wht = smoothstep(0.45, 0.85, min(min(vColor.r, vColor.g), vColor.b));
         dayCol = mix(dayCol, vec3(0.62, 0.36, 0.06), wht * 0.85);
-        vec3 nightCol = pow(vColor, vec3(2.0)) * 1.7;              // saturated reds and greens, bright whites
-        gl_FragColor = vec4(mix(nightCol, dayCol, uDay), a * vAlpha);
+        vec3 nightCol = pow(vColor, vec3(2.0)) * 1.05;             // saturated reds and greens, softly lit
+        #ifdef GLOW
+          gl_FragColor = vec4(1.0, 0.93, 0.55, pow(smoothstep(0.5, 0.0, d), 1.4) * 0.6 * vAlpha);
+        #else
+          gl_FragColor = vec4(mix(nightCol, dayCol, uDay), a * vAlpha);
+        #endif
       }`,
   });
+  const mat = makeMat(false);
+  const glowPts = new THREE.Points(geo, makeMat(true));
+  glowPts.frustumCulled = false;
+  group.add(glowPts);
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   group.add(points);
@@ -315,7 +330,9 @@ export function createTree() {
   function setDay(day) {
     uniforms.uDay.value = day ? 1 : 0;
     beamMat.blending = day ? THREE.NormalBlending : THREE.AdditiveBlending; beamMat.needsUpdate = true;
+    flare.material.blending = day ? THREE.NormalBlending : THREE.AdditiveBlending; flare.material.needsUpdate = true;
     flare.position.y = day ? starY : flakeY;
+    flare.scale.setScalar(day ? 1.5 : 0.9);
   }
   return { group, uniforms, beamU, updateBeam, updateSweep, flare, setDay };
 }

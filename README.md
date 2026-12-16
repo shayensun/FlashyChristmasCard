@@ -2,19 +2,23 @@
 
 A 3D holographic Christmas card that runs in the browser.
 
-**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes. The picture is split into three layers: the street in the background, the shops on both sides in the middle, and the tree in front as the subject. When you tilt the card, each layer moves at its own depth. A rainbow light band sweeps across, the tree's outline lights up as the band passes, glitter and star sparkles catch the light, and the gold decorations flash like foil. Snow falls inside the picture. *(Layered holo idea inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
+**The cover** is white watercolour paper with a holographic "flash card" picture set in a soft watercolour oval, framed by red bows, holly and gold snowflakes. The picture is split into three layers: the tree and sky in the background, the shops and sidewalks on both sides in the middle, and the people walking down the street in front as the subject. When you tilt the card, each layer moves at its own depth. A rainbow light band sweeps across, the outlines light up as the band passes, glitter and star sparkles catch the light, and the gold decorations flash like foil. Snow falls inside the picture. *(Layered holo idea inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
 
 **Opening it:** tap the card. It opens like an ordinary card and lies down flat. A beam of light sweeps in from the left edge of the page to the fold, then spirals up and draws the tree.
 
 **Two trees:** by day, green glitter with coloured baubles and a gold star. By night, dense red, green, white and gold sparkles with a glowing snowflake star and a ring of light.
 
-**Photos & letters:** photos become baubles on the tree. A letter hangs on the tree as an envelope and is also written inside the card. A sample letter is there by default; you can remove it.
+**Photos & letters:** photos become baubles on the tree. A letter hangs on the tree as an envelope, and once the tree has lit up it also appears written inside the card. A sample letter is there by default; you can remove it.
 
-**Background:** at night, an aurora across the top third, stars in the middle and snowy ground below. By day, cream paper with bows and holly.
+**Background:** at night, an aurora across the top quarter over a deep starry sky. By day, cream paper with bows and holly.
 
 **Pointer:** your mouse becomes a sparkler.
 
-**Day & night:** switches by the viewer's local time (day 7:00 to 17:00). The ☾/☀ button switches between Auto, Day and Night. `?theme=day` or `?theme=night` forces one.
+**Day & night:** the card opens in day or night depending on the viewer's local time (day 7:00 to 17:00). Pull the ☀/☾ switch in the top right to change it; the ♪ switch turns the music on and off. `?theme=day` or `?theme=night` in the link picks one.
+
+**Save video:** records the whole thing (tilting cover, opening, the tree lighting up, with music) and gives you an MP4 or WebM to download or share. Use it on the real page (GitHub Pages), not inside a preview window.
+
+**Share link:** copies a link to your card. Your photos and letters are packed into the link itself (after `#card=`), so nothing is uploaded anywhere. Photos are shrunk to bauble size, so a few photos still make a link of a few KB.
 
 Built with [three.js](https://threejs.org/), with no build step.
 
@@ -22,10 +26,10 @@ Built with [three.js](https://threejs.org/), with no build step.
 
 | File | What it is |
 |------|-----------|
-| `scene-bg.jpg` | Picture layer 1: sky and far street (areas hidden behind the shops and tree are repainted) |
-| `scene-mid.webp` | Picture layer 2: the shops on both sides, plus the basket and lanterns |
-| `scene-tree.webp` | Picture layer 3: the tree |
-| `scene-contour.png` | Lines on the tree that light up in the holo band |
+| `scene-bg.jpg` | Picture layer 1: the tree, sky and road (areas hidden behind the shops and people are repainted) |
+| `scene-mid.webp` | Picture layer 2: the shops and sidewalks on both sides, plus the basket and lanterns |
+| `scene-people.webp` | Picture layer 3: the people on the road |
+| `scene-contour.png` | Outlines that light up in the holo band (red = tree, green = people) |
 | `cover-plate.jpg` | Watercolour paper with bows, holly and snowflakes |
 | `cover-vignette.png` | The soft oval the picture shows through |
 | `cover-foil.png` | Which decorations flash as foil (red = gold foil, green = red bows) |

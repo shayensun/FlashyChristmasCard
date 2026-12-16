@@ -229,3 +229,51 @@ body.day .deco-item { background: rgba(122, 27, 34, 0.06); }
 #sparkler { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 body.sparkler-cursor, body.sparkler-cursor * { cursor: none !important; }
 body.sparkler-cursor #decoPanel input, body.sparkler-cursor #decoPanel textarea { cursor: text !important; }
+
+/* ---------- lever switches (day/night, music) ---------- */
+.switch {
+  position: relative;
+  width: 64px; height: 34px;
+  margin-top: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 140, 0.55);
+  background: rgba(20, 26, 50, 0.6);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.switch .knob {
+  position: absolute; top: 3px; left: 3px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8e6, #f0c66b 70%, #b8862f);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.35s cubic-bezier(.5, 1.6, .5, 1);
+}
+.switch[aria-checked="true"] .knob { transform: translateX(30px); }
+.switch .knob::after { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; line-height: 1; color: #6b3a10; }
+.switch.theme[aria-checked="true"] .knob::after { content: "☾"; }
+.switch.theme[aria-checked="false"] .knob::after { content: "☀"; color: #b8560f; }
+.switch.music .knob::after { content: "♪"; color: #7a1b22; }
+.switch.music[aria-checked="false"] .knob { filter: grayscale(0.6) brightness(0.9); }
+.switch.music[aria-checked="true"] { background: rgba(120, 30, 40, 0.75); box-shadow: 0 0 14px rgba(255, 190, 90, 0.45); }
+.switch.theme[aria-checked="false"] { background: rgba(255, 238, 200, 0.85); border-color: rgba(122, 27, 34, 0.4); }
+body.day .switch.music { background: rgba(255, 250, 240, 0.8); border-color: rgba(122, 27, 34, 0.4); }
+body.day .switch.music[aria-checked="true"] { background: rgba(179, 32, 43, 0.85); }
+.switch:focus-visible { outline: 2px solid #f2cf74; outline-offset: 2px; }
+
+/* ---------- save video / share link ---------- */
+.top-left { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 14px; display: flex; gap: 8px; z-index: 6; flex-wrap: wrap; }
+.pill:disabled { opacity: 0.5; }
+#exportModal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, 0.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 40; padding: 20px; }
+#exportModal.open { opacity: 1; pointer-events: auto; }
+.export-card { position: relative; width: min(480px, 94vw); max-height: 88vh; overflow: auto; background: #fbf7ee; color: #3a2226; border-radius: 16px; padding: 26px 24px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.5); font-family: "Cormorant Garamond", Georgia, serif; }
+.export-title { font: 40px "Great Vibes", cursive; color: #b3202b; font-weight: 400; margin-bottom: 4px; }
+.export-msg { font-size: 17px; line-height: 1.45; margin-bottom: 12px; }
+.export-body video { width: 100%; border-radius: 10px; background: #000; margin-bottom: 12px; }
+.export-body textarea { width: 100%; font: 14px/1.4 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid rgba(122,27,34,.3); background: #fff; color: #333; resize: none; margin-bottom: 10px; }
+.export-body .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.export-body .btn { pointer-events: auto; text-transform: none; letter-spacing: .02em; background: #b3202b; color: #fff3d8; border: none; text-decoration: none; display: inline-block; }
+.export-body .btn.ghost { background: transparent; color: #7a1b22; border: 1px solid rgba(122,27,34,.4); }
+.recording-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #e0303a; margin-right: 6px; animation: twinkle 1s infinite; }
+@media (max-width: 520px) { .top-left .pill { padding: 0 10px; font-size: 14px; } }

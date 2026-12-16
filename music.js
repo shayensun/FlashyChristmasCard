@@ -9,7 +9,8 @@ export function createMusic(button) {
   ];
   const bass = [48,48,48,48, 53,48,50,55, 48,48,48,48, 53,48,55,48];
   const BEAT = 0.3;
-  let ctx = null, master = null, on = false, started = false, next = 0, i = 0;
+  const VOL = 0.22;                      // background level
+  let ctx = null, master = null, dest = null, on = false, started = false, next = 0, i = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function bell(t, m, vol, dur) {
     for (const [mult, v, type] of [[1, 1, 'sine'], [2, 0.35, 'sine'], [3.01, 0.12, 'triangle']]) {
@@ -40,20 +41,23 @@ export function createMusic(button) {
       if (started) return;
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
-        master = ctx.createGain(); master.gain.value = 0.55;
+        master = ctx.createGain(); master.gain.value = VOL;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
         master.connect(lp).connect(ctx.destination);
+        dest = ctx.createMediaStreamDestination();   // lets the video export record the music too
+        lp.connect(dest);
         started = true; on = true;
         next = ctx.currentTime + 0.15; i = 0; queueBass(next);
         setInterval(schedule, 120);
-        button.classList.add('on');
+        button.setAttribute('aria-checked', 'true');
       } catch (e) { /* no audio here */ }
     },
+    stream() { this.start(); return dest ? dest.stream : null; },
     toggle() {
       if (!started) { this.start(); return; }
       on = !on;
-      master.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, 0.08);
-      button.classList.toggle('on', on);
+      master.gain.setTargetAtTime(on ? VOL : 0, ctx.currentTime, 0.08);
+      button.setAttribute('aria-checked', String(on));
     },
   };
 }

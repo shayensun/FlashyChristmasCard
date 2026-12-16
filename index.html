@@ -29,10 +29,29 @@
     <p>Wrapping your card…</p>
   </div>
 
+  <div class="top-left">
+    <button id="videoBtn" class="pill" title="Record the card opening as a video">● Save video</button>
+    <button id="shareBtn" class="pill" title="Copy a link to this card, with your photos and letters">⤴ Share link</button>
+  </div>
+
+  <!-- export / share results -->
+  <div id="exportModal" role="dialog" aria-modal="true">
+    <div class="export-card">
+      <button class="viewer-close" aria-label="Close">✕</button>
+      <h2 class="export-title"></h2>
+      <p class="export-msg"></p>
+      <div class="export-body"></div>
+    </div>
+  </div>
+
   <div class="top-bar">
     <button id="decoBtn" class="pill" title="Hang photos and letters on the tree">✉ Photos &amp; letters</button>
-    <button id="themeBtn" class="pill" title="Day / night">☾ Auto</button>
-    <button id="sound" class="icon-btn" aria-label="Toggle music" title="Music">♪</button>
+    <button id="themeSwitch" class="switch theme" role="switch" aria-checked="true" aria-label="Night mode">
+      <span class="knob"></span>
+    </button>
+    <button id="sound" class="switch music" role="switch" aria-checked="false" aria-label="Music" title="Music">
+      <span class="knob"></span>
+    </button>
   </div>
 
   <div id="ui">

@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as ART from './art.js';
 import { createTree } from './tree.js';
-import { createDecorations, initPanel, showViewer } from './deco.js';
+import { createDecorations, initPanel, showViewer, setSharedItems, encodeShare, decodeShare, getItems } from './deco.js';
 import { createMusic } from './music.js';
 import { initSparkler } from './sparkler.js';
 
@@ -71,35 +71,24 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMat
       vec2 p = vUv;
       float x = (p.x - 0.5) * uAspect;
       float t = uTime * 0.05;
-      // ---- night ----
-      vec3 sky = mix(vec3(0.02, 0.035, 0.09), vec3(0.003, 0.006, 0.025), smoothstep(0.33, 1.0, p.y));
+      // ---- night: deep starry sky, aurora across the top quarter ----
+      vec3 sky = mix(vec3(0.006, 0.01, 0.03), vec3(0.001, 0.002, 0.01), smoothstep(0.0, 1.0, p.y));
       vec3 aur = vec3(0.0);
       for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        float y0 = 0.69 + 0.05 * fi + 0.035 * sin(x * 1.5 + t * 3.0 + fi * 2.1) + 0.06 * (fbm(vec2(x * 1.6 + fi * 7.0 + t, t * 0.7)) - 0.5);
+        float y0 = 0.8 + 0.035 * fi + 0.025 * sin(x * 1.5 + t * 3.0 + fi * 2.1) + 0.04 * (fbm(vec2(x * 1.6 + fi * 7.0 + t, t * 0.7)) - 0.5);
         float d = p.y - y0;
-        float curtain = smoothstep(-0.012, 0.012, d) * exp(-max(d, 0.0) * (5.0 + fi * 2.0));
+        float curtain = smoothstep(-0.01, 0.01, d) * exp(-max(d, 0.0) * (7.0 + fi * 2.0));
         float rays = 0.35 + 0.65 * fbm(vec2(x * 16.0 + fi * 3.0 + t * 2.0, t * 1.5));
-        vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.6, 0.3, 1.0), clamp(d * 4.0 + fi * 0.2, 0.0, 1.0));
+        vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.6, 0.3, 1.0), clamp(d * 5.0 + fi * 0.2, 0.0, 1.0));
         aur += col * curtain * rays * (0.6 - 0.14 * fi);
       }
+      aur *= smoothstep(0.72, 0.8, p.y);
       float st = step(0.9965, hash(floor(p * vec2(uAspect * 650.0, 650.0))));
       float tw = 0.55 + 0.45 * sin(uTime * 2.0 + hash(floor(p * 260.0)) * 40.0);
       float big = step(0.9993, hash(floor(p * vec2(uAspect * 180.0, 180.0)) + 7.0));
-      vec3 stars = vec3(1.0, 0.96, 0.9) * (st * tw * 0.8 + big * 0.9);
-      // ground: snowy hills along the bottom third, with little pines on the horizon
-      float hz = 0.33 + 0.02 * sin(x * 2.1 + 1.0) + 0.012 * sin(x * 5.3 + 2.0);
-      float cell = floor(x * 7.0), lx = fract(x * 7.0) - 0.5;
-      float hasTree = step(0.45, hash(vec2(cell, 3.0)));
-      float th = (0.025 + 0.04 * hash(vec2(cell, 9.0))) * hasTree;
-      float treeTop = hz + th * (1.0 - abs(lx) / 0.22);
-      float onTree = step(abs(lx), 0.22) * step(p.y, treeTop) * hasTree;
-      vec3 ground = mix(vec3(0.03, 0.045, 0.09), vec3(0.09, 0.12, 0.2), smoothstep(0.0, hz, p.y));
-      ground += vec3(0.05, 0.16, 0.12) * smoothstep(hz - 0.12, hz, p.y) * 0.6;      // aurora light on the snow
-      ground += vec3(1.0) * step(0.997, hash(floor(p * vec2(uAspect * 500.0, 500.0)))) * (0.3 + 0.3 * sin(uTime * 3.0 + p.x * 90.0));
-      vec3 night = sky + aur * 0.8 + stars * (1.0 - smoothstep(0.25, 0.6, length(aur)));
-      night = mix(night, vec3(0.01, 0.02, 0.035), onTree * step(hz, p.y));
-      night = p.y < hz ? ground : night;
+      vec3 stars = vec3(1.0, 0.96, 0.9) * (st * tw * 0.75 + big * 0.85);
+      vec3 night = sky + aur * 0.75 + stars * (1.0 - smoothstep(0.2, 0.5, length(aur)));
       night *= 1.0 - 0.2 * length((p - 0.5) * vec2(1.0, 0.7));
       // ---- day: the paper image, fitted to the height, corners kept ----
       float dw = uImgAspect / uAspect;
@@ -158,7 +147,7 @@ const snowTexture = new THREE.CanvasTexture(coverSnow.canvas);
 snowTexture.wrapS = snowTexture.wrapT = THREE.RepeatWrapping;
 const coverU = {
   tPlate: { value: null }, tFoil: { value: null }, tVig: { value: null }, tSnow: { value: snowTexture },
-  tBg: { value: null }, tMid: { value: null }, tTreeL: { value: null }, tContour: { value: null },
+  tBg: { value: null }, tMid: { value: null }, tPeople: { value: null }, tContour: { value: null },
   uView: { value: new THREE.Vector2() }, uTime: { value: 0 }, uShade: { value: 1 },
 };
 const coverMat = new THREE.ShaderMaterial({
@@ -166,7 +155,7 @@ const coverMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
-    uniform sampler2D tPlate, tFoil, tVig, tSnow, tBg, tMid, tTreeL, tContour;
+    uniform sampler2D tPlate, tFoil, tVig, tSnow, tBg, tMid, tPeople, tContour;
     uniform vec2 uView; uniform float uTime, uShade;
     const vec2 PS = vec2(1024.0, 1536.0);   // cover artwork size (px)
     const vec2 SC = vec2(506.0, 772.0);     // where the picture sits (centre, from top)
@@ -181,19 +170,23 @@ const coverMat = new THREE.ShaderMaterial({
       float vig = texture2D(tVig, q).r;
 
       // the picture in three layers, each at its own depth:
-      //   background (sky + far street)  →  shops on both sides  →  the tree (subject, pops forward)
+      //   background (tree + sky)  →  shops and sidewalks on both sides  →  people on the road (subject, in front)
       vec2 px = vec2(q.x * PS.x, (1.0 - q.y) * PS.y);
       vec2 su = (px - SC) / SS + 0.5;
       vec2 vv = vec2(v.x, -v.y);
-      vec2 uB = su - vv * 0.055, uM = su - vv * 0.022, uT = su + vv * 0.016;
-      vec3 sc = texture2D(tBg, vec2(uB.x, 1.0 - uB.y)).rgb;
-      vec4 mid = texture2D(tMid, vec2(uM.x, 1.0 - uM.y));
+      vec2 uB = su - vv * 0.055, uM = su - vv * 0.022, uP = su + vv * 0.02;
+      #define TEX(t, u) texture2D(t, vec2(u.x, 1.0 - u.y))
+      vec3 sc = TEX(tBg, uB).rgb;
+      float treeLine = TEX(tContour, uB).r;
+      vec4 mid = TEX(tMid, uM);
       sc = mix(sc, mid.rgb, mid.a);
-      float shadow = texture2D(tTreeL, vec2(uT.x - 0.012, 1.0 - uT.y - 0.01), 3.0).a;   // the tree casts a soft shadow
-      sc *= 1.0 - 0.3 * shadow;
-      vec4 tr = texture2D(tTreeL, vec2(uT.x, 1.0 - uT.y));
-      sc = mix(sc, tr.rgb, tr.a);
-      float contour = texture2D(tContour, vec2(uT.x, 1.0 - uT.y)).r * tr.a;
+      treeLine *= 1.0 - mid.a;
+      float shadow = texture2D(tPeople, vec2(uP.x - 0.006, 1.0 - uP.y - 0.004), 2.0).a;   // people cast a soft shadow
+      sc *= 1.0 - 0.35 * shadow;
+      vec4 pe = TEX(tPeople, uP);
+      sc = mix(sc, pe.rgb, pe.a);
+      float peopleLine = TEX(tContour, uP).g;
+      treeLine *= 1.0 - pe.a;
       vec4 sn = texture2D(tSnow, q + v * 0.018);           // snow falls only inside the picture
       sc = mix(sc, vec3(1.0), sn.a * 0.6);
       sc = max(mix(vec3(luma(sc)), sc, 1.18), 0.0);                    // keep the picture's colour rich
@@ -208,7 +201,7 @@ const coverMat = new THREE.ShaderMaterial({
       float warm = smoothstep(0.06, 0.3, sc.r - sc.b);
       float foil = smoothstep(0.5, 0.85, luma(sc)) * warm;              // lights, star, gold ornaments
       sc = mix(sc, sc * (0.55 + spec * 0.6) + spec * (0.15 + 0.25 * lines) * band, foil * (0.25 + 0.75 * band));
-      sc += (spec * 0.9 + 0.15) * contour * smoothstep(0.08, 0.7, band) * 0.75;   // the tree's outline lights up in the band
+      sc += (spec * 0.9 + 0.15) * (treeLine * 0.6 + peopleLine) * smoothstep(0.08, 0.7, band) * 0.75;   // outlines light up in the band
       float h = hash(floor(q * vec2(300.0, 450.0)));
       float tw = pow(max(0.0, sin(h * 90.0 + v.x * 30.0 + v.y * 24.0 + uTime * 1.5)), 20.0);
       sc += spec * step(0.97, h) * tw * (0.45 + band * 1.2);
@@ -233,10 +226,12 @@ const pageCanvas = ART.mkCanvas(1024, 1536);
 const pageTex = new THREE.CanvasTexture(pageCanvas);
 pageTex.colorSpace = THREE.SRGBColorSpace; pageTex.anisotropy = maxAniso;
 const insideRightMat = new THREE.MeshStandardMaterial({ map: pageTex, bumpMap: paperBump, bumpScale: 0.45, roughness: 0.95 });
-function drawLetterPage(letter) {
+function drawLetterPage(letter, alpha = 1) {
   const g = pageCanvas.getContext('2d');
+  g.globalAlpha = 1;
   g.drawImage(paper.color, 0, 0);
-  if (letter) {
+  if (letter && alpha > 0) {
+    g.globalAlpha = alpha;
     const x0 = 300, x1 = 940, maxY = 1400;
     g.textBaseline = 'alphabetic';
     let fs = 78, lines;
@@ -269,6 +264,7 @@ function drawLetterPage(letter) {
       g.fillText(`— ${letter.from}`, x1, Math.min(maxY, y + fs * 0.6));
       g.textAlign = 'left';
     }
+    g.globalAlpha = 1;
   }
   pageTex.needsUpdate = true;
 }
@@ -297,15 +293,12 @@ tree.group.add(decos.group);
 /* ================================================================== *
  *  DAY / NIGHT
  * ================================================================== */
-const themeBtn = document.getElementById('themeBtn');
-let themeMode = (() => {
+const themeSwitch = document.getElementById('themeSwitch');
+// first visit: day or night by the viewer's local time; after that, the switch decides
+let themeName = null;
+function initialTheme() {
   const p = params.get('theme');
   if (p === 'day' || p === 'night') return p;
-  try { return localStorage.getItem('card-theme') || 'auto'; } catch (e) { return 'auto'; }
-})();
-let themeName = null;
-function resolveTheme() {
-  if (themeMode !== 'auto') return themeMode;
   const h = new Date().getHours();
   return h >= DAY_START && h < DAY_END ? 'day' : 'night';
 }
@@ -319,21 +312,16 @@ function applyTheme(name) {
   // by day the colours should stay true to the paper background, so no filmic tone mapping
   renderer.toneMapping = night ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
   bloom.enabled = night;
-  bloom.threshold = 0.97; bloom.strength = 0.7; bloom.radius = 0.45;
+  bloom.threshold = 0.97; bloom.strength = 0.45; bloom.radius = 0.4;
   tree.setDay(!night);
   document.body.classList.toggle('day', !night);
 }
-function updateThemeButton() {
-  const icon = resolveTheme() === 'day' ? '☀' : '☾';
-  themeBtn.textContent = `${icon} ${themeMode === 'auto' ? 'Auto' : themeMode === 'day' ? 'Day' : 'Night'}`;
-  themeBtn.title = themeMode === 'auto' ? `Switches by time: day ${DAY_START}:00–${DAY_END}:00` : 'Tap to change';
+function updateThemeSwitch() {
+  const night = themeName === 'night';
+  themeSwitch.setAttribute('aria-checked', String(night));
+  themeSwitch.title = night ? 'Night — pull for day' : 'Day — pull for night';
 }
-themeBtn.addEventListener('click', () => {
-  themeMode = themeMode === 'auto' ? 'day' : themeMode === 'day' ? 'night' : 'auto';
-  try { localStorage.setItem('card-theme', themeMode); } catch (e) { /* private mode */ }
-  applyTheme(resolveTheme()); updateThemeButton();
-});
-setInterval(() => { if (themeMode === 'auto') { applyTheme(resolveTheme()); updateThemeButton(); } }, 60000);
+themeSwitch.addEventListener('click', () => { applyTheme(themeName === 'night' ? 'day' : 'night'); updateThemeSwitch(); });
 
 /* ================================================================== *
  *  CHOREOGRAPHY
@@ -439,6 +427,7 @@ function startGrowing() {
   tree.flare.material.opacity = 0;
   tree.beamU.uFade.value = 0;
   decos.hide();
+  letterShown = 0; drawLetterPage(currentLetter, 0);
   spinStart = -1; starDone = false;
   growT = -SWEEP_TIME;
   growing = true;
@@ -447,7 +436,9 @@ function startGrowing() {
 async function fadeTree(dur) {
   const f0 = tree.flare.material.opacity, l0 = treeLight.intensity;
   decos.hide(); starDone = false;
+  const ls0 = letterShown;
   await tween({ dur, update: (k) => {
+    if (ls0 > 0) { letterShown = ls0 * (1 - k); drawLetterPage(currentLetter, letterShown); }
     tree.uniforms.uFade.value = 1 - k; tree.flare.material.opacity = f0 * (1 - k); treeLight.intensity = l0 * (1 - k);
   } });
 }
@@ -496,12 +487,98 @@ ui.replay.addEventListener('click', replay);
 ui.close.addEventListener('click', closeCard);
 ui.sound.addEventListener('click', () => music.toggle());
 
+// a share link carries its photos and letters after #card=
+const SHARE_BASE = 'https://shayensun.github.io/FlashyChristmasCard/';
+if (location.hash.startsWith('#card=')) {
+  try { setSharedItems(await decodeShare(location.hash.slice(6))); } catch (e) { console.warn('Could not read the shared card', e); }
+}
 let currentLetter = null;
+let letterShown = 0;          // 0 → 1: the letter fades onto the page once the tree is lit
 initPanel(async (items) => {
   currentLetter = items.find((it) => it.type === 'letter') || null;
-  drawLetterPage(currentLetter);   // the letter is also written inside the card
+  drawLetterPage(currentLetter, letterShown);   // the letter is also written inside the card
   await decos.build(items);
   if (starDone) decos.popIn();
+});
+
+/* ================================================================== *
+ *  SAVE VIDEO · SHARE LINK
+ * ================================================================== */
+const modal = document.getElementById('exportModal');
+const mTitle = modal.querySelector('.export-title'), mMsg = modal.querySelector('.export-msg'), mBody = modal.querySelector('.export-body');
+function showModal(title, msg, html = '') { mTitle.textContent = title; mMsg.innerHTML = msg; mBody.innerHTML = html; modal.classList.add('open'); }
+modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('.viewer-close')) modal.classList.remove('open'); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn) { while (!fn()) await wait(100); }
+
+const videoBtn = document.getElementById('videoBtn');
+videoBtn.addEventListener('click', async () => {
+  if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+    showModal('Sorry', 'This browser can’t record video. Try Chrome, Edge or Safari on a computer.'); return;
+  }
+  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!type) { showModal('Sorry', 'This browser can’t record video.'); return; }
+  videoBtn.disabled = true;
+  try {
+    // start from a closed card
+    if (state === 'open') { await until(() => !growing); await closeCard(); }
+    await until(() => state === 'closed');
+    const stream = canvas.captureStream(30);
+    const audio = music.stream();
+    if (audio) audio.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise((r) => { rec.onstop = r; });
+    showModal('Recording…', '<span class="recording-dot"></span>Recording the card. This takes about 20 seconds; keep this tab open.');
+    modal.classList.remove('open');
+    document.body.classList.add('recording');
+    rec.start(250);
+    idleTime = 10; swayAmt = 1;                 // a little sway on the closed card first
+    await wait(2500);
+    openCard();
+    await until(() => state === 'open' && !growing);
+    await wait(2500);
+    rec.stop();
+    await done;
+    document.body.classList.remove('recording');
+    const blob = new Blob(chunks, { type: type.split(';')[0] });
+    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const url = URL.createObjectURL(blob);
+    const file = new File([blob], `christmas-card.${ext}`, { type: blob.type });
+    const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+    showModal('Your video', `Ready to save (${(blob.size / 1e6).toFixed(1)} MB).`,
+      `<video src="${url}" controls playsinline></video>
+       <div class="row"><a class="btn" href="${url}" download="christmas-card.${ext}">Download</a>
+       ${canShare ? '<button class="btn ghost" id="shareVideo">Share…</button>' : ''}</div>`);
+    const sv = document.getElementById('shareVideo');
+    if (sv) sv.addEventListener('click', () => navigator.share({ files: [file], title: 'Merry Christmas' }).catch(() => {}));
+  } catch (e) {
+    document.body.classList.remove('recording');
+    showModal('Sorry', 'The recording didn’t work in this browser. If you’re in a preview window, open the card on its own page (GitHub Pages) and try again.');
+  } finally { videoBtn.disabled = false; }
+});
+
+document.getElementById('shareBtn').addEventListener('click', async () => {
+  let link = SHARE_BASE;
+  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_BASE;
+  try {
+    const items = getItems();
+    link = items.length ? `${base}#card=${await encodeShare(items)}` : base;
+  } catch (e) { link = base; }
+  let copied = false;
+  try { await navigator.clipboard.writeText(link); copied = true; } catch (e) { /* show it instead */ }
+  const long = link.length > 30000;
+  showModal('Share your card',
+    (copied ? 'The link is copied. ' : 'Copy this link: ') +
+    'Anyone who opens it sees your card with the photos and letters on the tree.' +
+    (long ? '<br><br>This link is long because of the photos; some chat apps may cut it off. If that happens, share fewer photos.' : ''),
+    `<textarea rows="4" readonly></textarea><div class="row"><button class="btn" id="copyLink">Copy link</button></div>`);
+  const ta = mBody.querySelector('textarea'); ta.value = link;
+  document.getElementById('copyLink').addEventListener('click', async () => {
+    ta.select();
+    try { await navigator.clipboard.writeText(link); document.getElementById('copyLink').textContent = 'Copied ✓'; } catch (e) { document.execCommand && document.execCommand('copy'); }
+  });
 });
 
 /* ================================================================== *
@@ -570,20 +647,24 @@ function frame(dt, render = true) {
       tree.beamU.uFade.value = p < 1 ? 1 : Math.max(0, 1 - (growT - GROW_TIME) * 2.5);
       if (p >= 1) {
         const k = clamp((growT - GROW_TIME) / STAR_TIME, 0, 1);
-        tree.flare.material.opacity = 0.4 * easeOutCubic(k);
-        treeLight.intensity = (themeName === 'night' ? 2.2 : 0.8) * easeOutCubic(k);
+        tree.flare.material.opacity = (themeName === 'night' ? 0.25 : 0.85) * easeOutCubic(k);   // by day the star glows gold
+        treeLight.intensity = (themeName === 'night' ? 1.4 : 0.8) * easeOutCubic(k);
         if (spinStart < 0) spinStart = t;
         if (!starDone && k > 0.35) { starDone = true; decos.popIn(); }
         if (k >= 1) { growing = false; if (state === 'open') showButtons(['replay', 'close']); }
       }
     }
   }
+  if (starDone && letterShown < 1 && currentLetter) {
+    letterShown = Math.min(1, letterShown + dt / 1.4);
+    drawLetterPage(currentLetter, easeOutCubic(letterShown));
+  }
   if (spinStart >= 0) {
     const s = t - spinStart;
     tree.uniforms.uSpin.value = s * 0.22 * clamp(s / 2, 0, 1);
   }
   if (tree.flare.material.opacity > 0.01) {
-    const pulse = 0.85 + Math.sin(t * 2.2) * 0.06;
+    const pulse = (themeName === 'day' ? 1.5 : 0.85) + Math.sin(t * 2.2) * 0.06;
     tree.flare.scale.set(pulse, pulse, 1);
   }
   if (tree.group.visible) {
@@ -604,18 +685,18 @@ const loadTex = (url, color = true) => new Promise((res, rej) => new THREE.Textu
 
 async function boot() {
   initSparkler();
-  const [plate, foil, vig, bgL, midL, treeL, contour, dayBg] = await Promise.all([
+  const [plate, foil, vig, bgL, midL, peopleL, contour, dayBg] = await Promise.all([
     loadTex('assets/cover-plate.jpg'), loadTex('assets/cover-foil.png', false), loadTex('assets/cover-vignette.png', false),
-    loadTex('assets/scene-bg.jpg'), loadTex('assets/scene-mid.webp'), loadTex('assets/scene-tree.webp'),
+    loadTex('assets/scene-bg.jpg'), loadTex('assets/scene-mid.webp'), loadTex('assets/scene-people.webp'),
     loadTex('assets/scene-contour.png', false), loadTex('assets/bg-day.jpg'),
   ]);
   coverU.tPlate.value = plate; coverU.tFoil.value = foil; coverU.tVig.value = vig;
-  coverU.tBg.value = bgL; coverU.tMid.value = midL; coverU.tTreeL.value = treeL; coverU.tContour.value = contour;
+  coverU.tBg.value = bgL; coverU.tMid.value = midL; coverU.tPeople.value = peopleL; coverU.tContour.value = contour;
   auroraU.tDay.value = dayBg; auroraU.uImgAspect.value = dayBg.image.width / dayBg.image.height;
   try { await Promise.race([Promise.all([document.fonts.load('40px "Caveat"'), document.fonts.load('600 40px "Caveat"')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* system font */ }
-  drawLetterPage(currentLetter);        // again, now that the handwriting font is ready
-  applyTheme(resolveTheme());
-  updateThemeButton();
+  drawLetterPage(currentLetter, letterShown);   // again, now that the handwriting font is ready
+  applyTheme(initialTheme());
+  updateThemeSwitch();
   camera.position.set(0, 0.2, closedDist());
   controls.target.set(0, 0, 0);
   setClosedControls();

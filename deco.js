@@ -51,9 +51,15 @@ const setHidden = (ids) => { try { localStorage.setItem(HIDDEN_KEY, JSON.stringi
 /** a stable id for a shared item, so hiding it survives reloads */
 const keyOf = (it) => 'repo-' + [it.type, it.to, it.from, (it.text || '').slice(0, 40), (it.src || '').slice(-40)].join('|');
 
+let shared = null;              // items carried in a share link (#card=...)
+export function setSharedItems(items) { shared = items; }
+
 export async function loadDecorations() {
   let repo = [];
-  try {
+  if (shared) {
+    const hidden = getHidden();
+    repo = shared.map((it) => ({ ...it, id: keyOf(it), repo: true })).filter((it) => !hidden.includes(it.id));
+  } else try {
     const r = await fetch('decorations.json', { cache: 'no-store' });
     if (r.ok) {
       const j = await r.json();
@@ -234,6 +240,8 @@ export function showViewer(item) {
 }
 
 /* ------------------------------ editing panel --------------------- */
+export function getItems() { return currentItems; }
+let currentItems = [];
 export function initPanel(onChange) {
   const panel = document.getElementById('decoPanel');
   const list = panel.querySelector('.deco-list');
@@ -254,7 +262,7 @@ export function initPanel(onChange) {
   }
   const restore = panel.querySelector('#restoreBtn');
   async function refresh() {
-    items = await loadDecorations(); render(); onChange(items);
+    items = await loadDecorations(); currentItems = items; render(); onChange(items);
     restore.hidden = !getHidden().length;
   }
   restore.addEventListener('click', async () => { setHidden([]); await refresh(); });
@@ -308,4 +316,36 @@ export function initPanel(onChange) {
     if (e.target.closest('.viewer-close') || e.target.id === 'viewer') e.currentTarget.classList.remove('open');
   });
   refresh();
+}
+
+/* ------------------------------ share links ------------------------
+ * The photos and letters travel inside the link itself (compressed, in
+ * the part after #), so no server is needed and nothing is uploaded.
+ * Photos are shrunk to bauble size to keep the link short.
+ */
+async function shrinkPhoto(src, max = 220) {
+  const img = await loadImg(src);
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+const b64url = (bytes) => { let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = (str) => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+
+export async function encodeShare(items) {
+  const out = [];
+  for (const it of items) {
+    if (it.type === 'photo') { try { out.push({ type: 'photo', src: await shrinkPhoto(it.src), caption: it.caption || '' }); } catch (e) { /* skip */ } }
+    else out.push({ type: 'letter', to: it.to || '', text: it.text || '', from: it.from || '' });
+  }
+  const json = new TextEncoder().encode(JSON.stringify({ v: 1, items: out }));
+  return b64url(await pipe(json, new CompressionStream('deflate-raw')));
+}
+export async function decodeShare(code) {
+  const bytes = await pipe(unb64url(code), new DecompressionStream('deflate-raw'));
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  return Array.isArray(data.items) ? data.items.filter((it) => it && (it.type === 'photo' || it.type === 'letter')) : [];
 }
