@@ -1,17 +1,18 @@
 # ✦ Flashy Christmas Card
 
-A 3D Christmas card that runs in the browser.
+A 3D holographic Christmas card that runs in the browser.
 
-- **The cover** is a snowy Christmas street at night: lit windows, lamp posts, a town tree, a snowman, with snow falling. It's painted in layers that sit at different depths, so when you **drag to turn the card** the scene has real depth, like a little diorama.
-- **Tap the card** (or press *Open the card*): the two doors swing open to the left and right.
-- Inside, **a beam of light spirals up from the bottom** and sprays out thousands of glowing particles that form a **sparkling Christmas tree**, finishing with a shining star on top.
-- A music-box *Jingle Bells* plays when the card opens (toggle with ♪).
+**The cover** is a hand-drawn, acrylic-marker style Christmas street: decorated shops line both sides and recede to a giant tree hung with ornaments, bows and lights. The art is painted in separate layers (sky → tree → far street → near street → foreground → frame), and each layer shifts by its own depth as you tilt the card, so it looks like a little window. Over it sits a **holographic laser foil**: a rainbow light band that sweeps across as you tilt the card, glitter, cross-shaped sparkles, the gold frame flashing with colour, and the outline of the tree glowing as the light band passes over it. *(The layered holo approach is inspired by [LerSent001/holo-card](https://github.com/LerSent001/holo-card).)*
 
-Built with [three.js](https://threejs.org/), no build step and no images: everything is drawn in code.
+**Opening it:** tap the card. It opens like an ordinary card, then lies down flat. Light runs along the fold from both ends to the middle, and a beam spirals up from the fold, drawing a **sparkling particle tree** with a soft star on top.
+
+**Photos & letters:** your own photos (as polaroids) and letters (as envelopes) hang on the tree. Tap one to see the photo large or read the letter.
+
+**Day & night:** the card switches between a daytime and a night-time look by the viewer's local time (day 7:00 to 17:00). The ☾/☀ button switches between Auto, Day and Night.
+
+Everything is drawn in code with [three.js](https://threejs.org/). There are no image files and no build step.
 
 ## Personalise it
-
-Add the recipient's name, your name and a message to the URL:
 
 ```
 index.html?to=Emma&from=Shayen&msg=Wishing%20you%20a%20cozy%20and%20magical%20holiday!
@@ -19,29 +20,52 @@ index.html?to=Emma&from=Shayen&msg=Wishing%20you%20a%20cozy%20and%20magical%20ho
 
 | Parameter | What it changes | Default |
 |-----------|-----------------|---------|
-| `to`      | “Dear …,” on the inside | `Friend` |
-| `from`    | Signature (“With love, …”) | `With love` |
-| `msg`     | The message inside | a short Christmas wish |
+| `to`      | "Dear ...," inside | `Friend` |
+| `from`    | Signature ("With love, ...") | `With love` |
+| `msg`     | The message | a short Christmas wish |
+| `theme`   | Force `day` or `night` | automatic |
+
+## Hang photos and letters on the tree
+
+**Quick (just you, in this browser):** click **Photos & letters**, then add photos or write a letter. They're saved in your browser.
+
+**For everyone who opens the card:** the tree also loads `decorations.json` from the repo.
+
+1. Add your photos and letters with the panel, then click **Export decorations.json** (photos are embedded in the file).
+2. Replace `decorations.json` in this repo with the exported file and push.
+
+You can also edit `decorations.json` by hand and point to image files in the repo:
+
+```json
+{
+  "items": [
+    { "type": "photo", "src": "photos/us.jpg", "caption": "Us, 2026" },
+    { "type": "letter", "to": "Emma", "text": "Merry Christmas!", "from": "Shayen" }
+  ]
+}
+```
 
 ## Run it
 
-It's a static site, so any web server works:
-
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000
+# open http://localhost:8000
 ```
 
-(Opening `index.html` directly from the file system won't work, because ES modules need to be served over http.)
+(It must be served over http; opening `index.html` from the file system won't work.)
 
 ## Put it online with GitHub Pages
 
-1. Go to **Settings → Pages** in this repository.
-2. Under *Build and deployment*, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, then **Save**.
-3. After a minute the card is live at `https://shayensun.github.io/FlashyChristmasCard/`. Add `?to=...&from=...` to send a personal one.
+Settings → Pages → *Deploy from a branch* → `main` / `(root)` → Save. The card will be at `https://shayensun.github.io/FlashyChristmasCard/`.
 
 ## Files
 
-- `index.html`: page shell and buttons
-- `style.css`: UI styling
-- `main.js`: everything else: cover painting, 3D card, particle tree, light beam, music
+| File | What's inside |
+|------|---------------|
+| `index.html`, `style.css` | Page, buttons, photo/letter panel |
+| `main.js` | Scene, the card and its holographic cover shader, open/close animation, day/night |
+| `art.js` | All the hand-drawn marker art: cover layers, foil masks, inside pages |
+| `tree.js` | Particle tree, light beam, light along the fold |
+| `deco.js` | Photos & letters: storage, panel, ornaments, viewer |
+| `music.js` | Music-box *Jingle Bells* |
+| `decorations.json` | Photos/letters everyone sees |

@@ -4,10 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Merry Christmas ✦ Flashy Christmas Card</title>
-  <meta name="description" content="A 3D Christmas card: a snowy street on the cover, and a sparkling particle tree inside." />
+  <meta name="claude:search" content="An interactive 3D holographic Christmas greeting card. The cover is a hand-drawn marker-style snowy shopping street leading to a giant decorated tree, with layered parallax and rainbow foil that shifts as you tilt it. Tap to open the card; it lies flat and a spiral beam of light builds a glowing particle tree from the fold, hung with your own photos and letters. Day and night versions switch automatically." />
+  <meta name="description" content="A 3D holographic Christmas card: a snowy street on the cover, and a sparkling particle tree inside, hung with photos and letters." />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes@5/400.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/600.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/permanent-marker@5/400.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/400.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/600.css" />
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -26,14 +30,55 @@
     <p>Wrapping your card…</p>
   </div>
 
-  <button id="sound" class="icon-btn" aria-label="Toggle music" title="Music">♪</button>
+  <div class="top-bar">
+    <button id="decoBtn" class="pill" title="Hang photos and letters on the tree">✉ Photos &amp; letters</button>
+    <button id="themeBtn" class="pill" title="Day / night">☾ Auto</button>
+    <button id="sound" class="icon-btn" aria-label="Toggle music" title="Music">♪</button>
+  </div>
 
   <div id="ui">
-    <p id="hint">Drag to turn the card · Tap it to open</p>
+    <p id="hint">Drag to tilt the card · Tap it to open</p>
     <div class="buttons">
       <button id="openBtn" class="btn primary">Open the card</button>
       <button id="replayBtn" class="btn hidden">✨ Replay</button>
       <button id="closeBtn" class="btn hidden">Close</button>
+    </div>
+  </div>
+
+  <!-- photos & letters editor -->
+  <aside id="decoPanel" aria-label="Photos and letters">
+    <header>
+      <h2>Decorate the tree</h2>
+      <button class="close" aria-label="Close">✕</button>
+    </header>
+    <section>
+      <h3>Add photos</h3>
+      <input id="photoCaption" type="text" maxlength="40" placeholder="Caption (optional)" />
+      <label class="btn file-btn">Choose photos<input id="photoInput" type="file" accept="image/*" multiple hidden /></label>
+    </section>
+    <section>
+      <h3>Write a letter</h3>
+      <form id="letterForm">
+        <input name="to" type="text" maxlength="40" placeholder="To" />
+        <textarea name="text" rows="5" maxlength="1500" placeholder="Write your letter…"></textarea>
+        <input name="from" type="text" maxlength="40" placeholder="From" />
+        <button class="btn" type="submit">Hang it on the tree</button>
+      </form>
+    </section>
+    <p class="deco-note" role="status"></p>
+    <section>
+      <h3>On the tree</h3>
+      <div class="deco-list"></div>
+      <button id="exportBtn" class="btn ghost">Export decorations.json</button>
+      <p class="small">What you add here stays in this browser. To share it with everyone who opens the card, export the file and put it in the repo.</p>
+    </section>
+  </aside>
+
+  <!-- tap an ornament to read / view it -->
+  <div id="viewer" role="dialog" aria-modal="true">
+    <div class="viewer-card">
+      <button class="viewer-close" aria-label="Close">✕</button>
+      <div class="viewer-body"></div>
     </div>
   </div>
 
