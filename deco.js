@@ -8,7 +8,7 @@
  *      decorations.json you can commit to share them.
  * ================================================================== */
 import * as THREE from 'three';
-import { rng, HAND } from './art.js';
+import { rng, HAND, isCJK, greeting, signature, ensureHandFont } from './art.js';
 import { radiusAt, TREE_H } from './tree.js';
 
 /* ------------------------------ storage --------------------------- */
@@ -154,7 +154,7 @@ function letterTexture(item, seed) {
   g.fillText('♥', 0, 13);
   // "To ..." label
   g.fillStyle = '#2a2230'; g.font = `32px ${HAND}`;
-  const to = item.to ? `To ${item.to}` : 'A letter for you';
+  const to = item.to ? (isCJK(item.to) ? `给 ${item.to}` : `To ${item.to}`) : (isCJK(item.text) ? '给你的信' : 'A letter for you');
   let fs = 32;
   while (g.measureText(to).width > 230 && fs > 18) { fs -= 2; g.font = `${fs}px ${HAND}`; }
   g.fillText(to, 0, 66);
@@ -171,6 +171,7 @@ export function createDecorations() {
     for (const e of entries) { group.remove(e.sprite); e.sprite.material.map.dispose(); e.sprite.material.dispose(); }
     entries = [];
     const n = items.length;
+    await ensureHandFont(items.map((it) => (it.to || '') + (it.caption || '') + (isCJK(it.text) ? '给你的信' : '')).join(''));
     const scale = n > 14 ? 0.8 : n > 9 ? 0.9 : 1;
     for (let i = 0; i < n; i++) {
       const item = items[i];
@@ -236,9 +237,9 @@ export function showViewer(item) {
     body.querySelector('figcaption').textContent = item.caption || '';
   } else {
     body.innerHTML = `<article class="letter"><p class="to"></p><div class="text"></div><p class="from"></p></article>`;
-    body.querySelector('.to').textContent = item.to ? `Dear ${item.to},` : '';
+    body.querySelector('.to').textContent = greeting(item);
     body.querySelector('.text').textContent = item.text || '';
-    body.querySelector('.from').textContent = item.from ? `— ${item.from}` : '';
+    body.querySelector('.from').textContent = signature(item);
   }
   v.classList.add('open');
 }
@@ -260,7 +261,7 @@ export function initPanel(onChange) {
     list.innerHTML = items.map((it) => `
       <div class="deco-item" data-id="${esc(it.id)}">
         ${it.type === 'photo' ? `<img src="${esc(it.src)}" alt="">` : '<span class="env">✉</span>'}
-        <span class="label">${esc(it.type === 'photo' ? (it.caption || 'Photo') : (it.to ? 'To ' + it.to : 'Letter'))}</span>
+        <span class="label">${esc(it.type === 'photo' ? (it.caption || 'Photo') : (it.to ? (isCJK(it.to) ? '给 ' : 'To ') + it.to : 'Letter'))}</span>
         ${it.type === 'letter' ? '<button class="edit" title="Edit" aria-label="Edit">✎</button>' : ''}
         <button class="del" title="Remove" aria-label="Remove">✕</button>
       </div>`).join('');
@@ -310,6 +311,9 @@ export function initPanel(onChange) {
     fileIn.value = ''; panel.querySelector('#photoCaption').value = '';
     say(ok ? `Added ${ok} photo${ok > 1 ? 's' : ''} to the tree.` : 'That file could not be read as an image.');
     await refresh();
+  });
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();      // incl. confirming pinyin with Enter
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

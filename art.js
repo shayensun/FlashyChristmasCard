@@ -15,7 +15,54 @@ export const mkCanvas = (w, h) => {
   c.width = w; c.height = h;
   return c;
 };
-export const HAND = '"Caveat", "Comic Sans MS", cursive';
+export const HAND = '"Caveat", "ZCOOL KuaiLe", "Comic Sans MS", cursive';   // Latin: Caveat · 中文: 站酷快乐体
+
+/* ---------- writing that may be Chinese ---------- */
+const CJK = /[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]/;
+export const isCJK = (s) => CJK.test(String(s || ''));
+// punctuation that must not start a line
+const NO_START = /^[，。！？、；：」』）》〉】,.!?;:)\]}…—～]/;
+/** wrap text to a width: Chinese breaks between characters, English between words */
+export function wrapText(g, text, maxW) {
+  const out = [];
+  for (const para of String(text || '').split(/\n/)) {
+    const tokens = para.match(/[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]|[^\s\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]+|\s+/g) || [''];
+    let line = '';
+    for (const tk of tokens) {
+      if (!line && /^\s+$/.test(tk)) continue;
+      const test = line + tk;
+      if (g.measureText(test).width > maxW && line && !NO_START.test(tk)) {
+        out.push(line.trimEnd());
+        line = /^\s+$/.test(tk) ? '' : tk;
+      } else line = test;
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+/** greeting and signature in the letter's own language */
+export function greeting(item) {
+  const zh = isCJK((item.to || '') + (item.text || ''));
+  return item.to ? (zh ? `亲爱的${item.to}：` : `Dear ${item.to},`) : '';
+}
+export function signature(item) {
+  if (!item.from) return '';
+  return isCJK((item.from || '') + (item.text || '')) ? `—— ${item.from}` : `— ${item.from}`;
+}
+/** make sure the handwriting font has the glyphs for this text before drawing it on a canvas */
+const fontReady = new Set();
+export async function ensureHandFont(text) {
+  const t = String(text || '');
+  if (!isCJK(t) || fontReady.has(t)) return;
+  try {
+    await Promise.race([
+      Promise.all([document.fonts.load('40px "ZCOOL KuaiLe"', t), document.fonts.load('40px "Caveat"', t)]),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]);
+  } catch (e) { /* draw with whatever is there */ }
+  fontReady.add(t);
+}
+export const fontIsReady = (text) => !isCJK(text) || fontReady.has(String(text || ''));
 
 /* ------------------------------ watercolour paper ------------------
  * Fractal noise is built by stretching small random canvases (the

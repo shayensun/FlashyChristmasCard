@@ -226,37 +226,33 @@ function drawLetterPage(letter, alpha = 1) {
   g.globalAlpha = 1;
   g.drawImage(paper.color, 0, 0);
   if (letter && alpha > 0) {
+    const all = (letter.to || '') + (letter.text || '') + (letter.from || '');
+    if (!ART.fontIsReady(all)) {            // Chinese glyphs are fetched on demand; redraw once they arrive
+      ART.ensureHandFont(all).then(() => drawLetterPage(letter, letterShown || alpha));
+    }
     g.globalAlpha = alpha;
     const x0 = 300, x1 = 940, maxY = 1400;
+    const zh = ART.isCJK(all);
     g.textBaseline = 'alphabetic';
-    let fs = 78, lines;
-    const wrap = () => {
-      g.font = `${fs}px ${ART.HAND}`;
-      const out = [];
-      for (const para of String(letter.text || '').split(/\n/)) {
-        let line = '';
-        for (const w of para.split(/\s+/)) {
-          const test = line ? line + ' ' + w : w;
-          if (g.measureText(test).width > x1 - x0 && line) { out.push(line); line = w; } else line = test;
-        }
-        out.push(line);
-      }
-      return out;
-    };
+    let fs = zh ? 64 : 78, lines;
+    const lhK = zh ? 1.45 : 1.3;
+    const wrap = () => { g.font = `${fs}px ${ART.HAND}`; return ART.wrapText(g, letter.text, x1 - x0); };
     lines = wrap();
-    while (240 + (lines.length + 2) * fs * 1.3 > maxY && fs > 30) { fs -= 4; lines = wrap(); }
+    while (240 + (lines.length + 2) * fs * lhK > maxY && fs > 28) { fs -= 4; lines = wrap(); }
     g.fillStyle = '#9a2430';
-    g.font = `600 ${Math.round(fs * 1.25)}px ${ART.HAND}`;
+    g.font = `600 ${Math.round(fs * 1.2)}px ${ART.HAND}`;
     let y = 250;
-    if (letter.to) { g.fillText(`Dear ${letter.to},`, x0, y); y += fs * 1.6; }
+    const hi = ART.greeting(letter);
+    if (hi) { g.fillText(hi, x0, y); y += fs * 1.6; }
     g.fillStyle = '#3b2b2e';
     g.font = `${fs}px ${ART.HAND}`;
-    for (const ln of lines) { g.fillText(ln, x0, y); y += fs * 1.3; }
-    if (letter.from) {
+    for (const ln of lines) { g.fillText(ln, x0, y); y += fs * lhK; }
+    const sig = ART.signature(letter);
+    if (sig) {
       g.fillStyle = '#9a2430';
-      g.font = `600 ${Math.round(fs * 1.15)}px ${ART.HAND}`;
+      g.font = `600 ${Math.round(fs * 1.1)}px ${ART.HAND}`;
       g.textAlign = 'right';
-      g.fillText(`— ${letter.from}`, x1, Math.min(maxY, y + fs * 0.6));
+      g.fillText(sig, x1, Math.min(maxY, y + fs * 0.6));
       g.textAlign = 'left';
     }
     g.globalAlpha = 1;
@@ -534,18 +530,6 @@ const videoBtn = document.getElementById('videoBtn');
 const VIDEO_FPS = 30;
 
 /* ---- what an opened letter / photo looks like inside the video ---- */
-function wrapLines(g, text, maxW) {
-  const out = [];
-  for (const para of String(text || '').split(/\n/)) {
-    let line = '';
-    for (const w of para.split(/\s+/)) {
-      const t = line ? line + ' ' + w : w;
-      if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
-    }
-    out.push(line);
-  }
-  return out;
-}
 function drawOverlay(g, W, H, item, img, a) {
   if (a <= 0) return;
   const e = 1 - Math.pow(1 - a, 3);
@@ -562,8 +546,9 @@ function drawOverlay(g, W, H, item, img, a) {
     const pw = Math.min(W * 0.8, 560 * u);
     const fs = 30 * u, lh = 44 * u;
     g.font = `${fs}px ${ART.HAND}`;
-    const lines = wrapLines(g, item.text, pw - 70 * u).slice(0, 12);
+    const lines = ART.wrapText(g, item.text, pw - 70 * u).slice(0, 12);
     const ph = (lines.length + (item.to ? 1.6 : 0) + (item.from ? 1.6 : 0)) * lh + 70 * u;
+    const hi = ART.greeting(item), sig = ART.signature(item);
     g.fillStyle = '#f8efdc';
     g.fillRect(-pw / 2, -ph / 2, pw, ph);
     g.shadowColor = 'transparent';
@@ -571,10 +556,10 @@ function drawOverlay(g, W, H, item, img, a) {
     for (let y = -ph / 2 + 35 * u + lh; y < ph / 2 - 20 * u; y += lh) { g.beginPath(); g.moveTo(-pw / 2 + 20 * u, y + 8 * u); g.lineTo(pw / 2 - 20 * u, y + 8 * u); g.stroke(); }
     let y = -ph / 2 + 35 * u + lh;
     g.textBaseline = 'alphabetic';
-    if (item.to) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.fillText(`Dear ${item.to},`, -pw / 2 + 35 * u, y); y += lh * 1.6; }
+    if (hi) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.fillText(hi, -pw / 2 + 35 * u, y); y += lh * 1.6; }
     g.fillStyle = '#2a2230'; g.font = `${fs}px ${ART.HAND}`;
     for (const ln of lines) { g.fillText(ln, -pw / 2 + 35 * u, y); y += lh; }
-    if (item.from) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.textAlign = 'right'; g.fillText(`— ${item.from}`, pw / 2 - 35 * u, y + lh * 0.3); }
+    if (sig) { g.fillStyle = '#b3202b'; g.font = `600 ${fs}px ${ART.HAND}`; g.textAlign = 'right'; g.fillText(sig, pw / 2 - 35 * u, y + lh * 0.3); }
   } else if (img) {
     const maxW = W * 0.62, maxH = H * 0.62;
     const s2 = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
@@ -650,6 +635,7 @@ async function renderVideoMP4(progress) {
     while (!(state === 'open' && !growing) && n < VIDEO_FPS * 40) await shoot();
     // open what hangs on the tree: the letters first, then the photos
     const hung = getItems();
+    await ART.ensureHandFont(hung.map((it) => (it.to || '') + (it.text || '') + (it.from || '') + (it.caption || '')).join(''));
     const letters = hung.filter((it) => it.type === 'letter').slice(0, 3);
     const photos = hung.filter((it) => it.type === 'photo').slice(0, 5);
     const show = async (item, img, hold) => {
