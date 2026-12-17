@@ -527,6 +527,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) { while (!fn()) await wait(100); }
 
 const videoBtn = document.getElementById('videoBtn');
+let showcase = null;          // { x, y } — the card's turn at the start of a video, instead of the idle sway
+const SHOWCASE_TIME = 4.6;
+/** turn the closed card to the right, then to the left, then back to face us */
+function startShowcase() {
+  showcase = { x: 0, y: 0 };
+  return tween({ dur: SHOWCASE_TIME, ease: (k) => k, update: (k) => {
+    const u = easeInOutSine(k);
+    showcase.y = 0.62 * Math.sin(Math.PI * 2 * u);                  // front → right → left → front
+    showcase.x = -0.08 * Math.sin(Math.PI * u);                     // a slight tilt back while it turns
+  } }).then(() => { showcase.x = 0; showcase.y = 0; });
+}
 const VIDEO_FPS = 30;
 
 /* ---- what an opened letter / photo looks like inside the video ---- */
@@ -576,9 +587,8 @@ function drawOverlay(g, W, H, item, img, a) {
 
 /** Smooth export: render every frame at a fixed 1/30 s step and encode it to MP4 (WebCodecs).
  *  It doesn't matter how fast the computer renders, so the video never stutters. */
-async function renderVideoMP4(progress) {
+async function renderVideoMP4(progress, portrait) {
   const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
-  const portrait = window.innerWidth < window.innerHeight;
   const vw = portrait ? 720 : 1280, vh = portrait ? 1280 : 720;
   let vcfg = null;
   for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) {
@@ -606,12 +616,15 @@ async function renderVideoMP4(progress) {
   composer.setPixelRatio(1); composer.setSize(vw, vh); bloom.setSize(vw, vh);
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
   tree.uniforms.uScale.value = pointScale(); auroraU.uAspect.value = vw / vh;
+  controls.target.set(0, 0, 0);
+  camera.position.set(0, 0.15, closedDist() * (portrait ? 0.92 : 1));   // frame the card for this shape
+  camera.lookAt(controls.target);
   const dt = 1 / VIDEO_FPS;
   const comp = document.createElement('canvas'); comp.width = vw; comp.height = vh;
   const cg = comp.getContext('2d');
   let overlay = null;                                   // { item, img, a } while a letter or photo is open
   const its = getItems();
-  const expectedSec = 20 + its.filter((i) => i.type === 'letter').slice(0, 3).length * 6 + its.filter((i) => i.type === 'photo').slice(0, 5).length * 3.8;
+  const expectedSec = 23 + its.filter((i) => i.type === 'letter').slice(0, 3).length * 6 + its.filter((i) => i.type === 'photo').slice(0, 5).length * 3.8;
   let n = 0;
   const shoot = async () => {
     clock.elapsedTime += dt;
@@ -628,8 +641,13 @@ async function renderVideoMP4(progress) {
     else await Promise.resolve();
   };
   try {
-    idleTime = 10; swayAmt = 1;
-    for (let i = 0; i < VIDEO_FPS * 2.5; i++) await shoot();          // the cover, swaying
+    // the cover: a moment facing us, then a turn to each side to show off the 3D foil
+    showcase = { x: 0, y: 0 };
+    for (let i = 0; i < VIDEO_FPS * 0.6; i++) await shoot();
+    startShowcase();
+    for (let i = 0; i < VIDEO_FPS * SHOWCASE_TIME; i++) await shoot();
+    for (let i = 0; i < VIDEO_FPS * 0.4; i++) await shoot();
+    showcase = null;
     const openAt = n / VIDEO_FPS;
     openCard();
     while (!(state === 'open' && !growing) && n < VIDEO_FPS * 40) await shoot();
@@ -698,8 +716,10 @@ async function recordVideoRealtime() {
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const done = new Promise((r) => { rec.onstop = r; });
   rec.start(250);
-  idleTime = 10; swayAmt = 1;
-  await wait(2500);
+  await wait(500);
+  await startShowcase();
+  await wait(400);
+  showcase = null;
   openCard();
   await until(() => state === 'open' && !growing);
   await wait(2500);
@@ -707,7 +727,24 @@ async function recordVideoRealtime() {
   return new Blob(chunks, { type: type.split(';')[0] });
 }
 
+/** ask landscape or portrait; resolves null if the dialog is closed */
+function askShape() {
+  return new Promise((resolve) => {
+    showModal('Save a video', 'Choose the shape of your video.',
+      `<div class="shape-pick">
+         <button class="shape" data-shape="landscape"><i class="frame land"></i><b>Landscape</b><small>16:9 · for computers, YouTube</small></button>
+         <button class="shape" data-shape="portrait"><i class="frame port"></i><b>Portrait</b><small>9:16 · for phones, Stories, Reels</small></button>
+       </div>`);
+    const done = (v) => { modal.removeEventListener('click', onClose); resolve(v); };
+    const onClose = (e) => { if (e.target === modal || e.target.closest('.viewer-close')) done(null); };
+    modal.addEventListener('click', onClose);
+    mBody.querySelectorAll('.shape').forEach((b) => b.addEventListener('click', () => done(b.dataset.shape)));
+  });
+}
+
 videoBtn.addEventListener('click', async () => {
+  const shape = await askShape();
+  if (!shape) return;
   videoBtn.disabled = true;
   try {
     if (state === 'open') { await until(() => !growing); await closeCard(); }
@@ -716,7 +753,7 @@ videoBtn.addEventListener('click', async () => {
     if (typeof VideoEncoder !== 'undefined') {
       showModal('Making your video…', 'Rendering every frame so the video is perfectly smooth. <b id="vidPct">0%</b>');
       try {
-        blob = await renderVideoMP4((p) => { const el = document.getElementById('vidPct'); if (el) el.textContent = Math.round(p * 100) + '%'; });
+        blob = await renderVideoMP4((p) => { const el = document.getElementById('vidPct'); if (el) el.textContent = Math.round(p * 100) + '%'; }, shape === 'portrait');
       } catch (e) {
         console.warn('Frame-by-frame export failed, recording in real time instead', e);
         if (state !== 'closed') { await until(() => !growing); await closeCard(); }
@@ -797,7 +834,9 @@ function frame(dt, render = true) {
   tree.uniforms.uTime.value = t;
   coverU.uTime.value = t;
 
-  if (state === 'closed') {
+  if (state === 'closed' && showcase) {
+    card.rotation.y = showcase.y; card.rotation.x = showcase.x;
+  } else if (state === 'closed') {
     idleTime += dt;
     swayAmt = lerp(swayAmt, idleTime > 2.5 ? 1 : 0, dt * 1.2);
     card.rotation.y = Math.sin(t * 0.55) * 0.3 * swayAmt;
